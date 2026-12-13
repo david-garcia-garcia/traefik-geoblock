@@ -31,7 +31,7 @@ A Docker/Pester route `/geocity` runs a `maxmind_city` row inside Traefik (Yaegi
 In progress. 0 items remain.
 
 Priority: P3 — missing capability with a workaround (a backend-side lookup); no current operator or user harm
-Reviewed head: 654fc3c
+Reviewed head: 4b87b88
 Owner decision: None.
 
 ## Review scores
@@ -91,7 +91,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 654fc3c99a68135a58380a60652caefe0777644f | Card must match the branch you measured |
+| Reviewed head | 4b87b887b57be0200b0eaceeaeb750a7674bcb29 | Card must match the branch you measured |
 
 ### Stored data model
 None.
