@@ -20,4 +20,5 @@
 
 - [x] 4.1 `pkg/geoblock/config.go` `RequestHeaderEnrich` comment lists the keys.
 - [x] 4.2 README: key list in `fieldsPreconfigured`, enrich example headers, `type: float64` next to `uint32`.
+- [x] 4.4 Integration: `whoami-geocity` route (`/geocity`, `maxmind_city` on `testdata/GeoIP2-City-Test.mmdb`) and a Pester Context asserting coordinates and `null` for a record without `location`.
 - [x] 4.3 `docs/fields-preconfigured.md`: key list, MaxMind City/Enterprise, IPinfo Core/Plus, IP2Location package rows with coordinates.

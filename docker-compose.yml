@@ -335,6 +335,26 @@ services:
       - "traefik.http.middlewares.geoblock-maxmind.plugin.geoblock.requestHeaderEnrich.X-Geo-Continent-Code=continent_code"
       - "traefik.http.middlewares.geoblock-maxmind.plugin.geoblock.requestHeaderEnrich.X-Geo-Asn=asn"
 
+  whoami-geocity:
+    image: traefik/whoami
+    container_name: "simple-service-geocity"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.router-geocity.rule=PathPrefix(`/geocity`)"
+      - "traefik.http.routers.router-geocity.entrypoints=web"
+      - "traefik.http.routers.router-geocity.middlewares=geoblock-geocity@docker"
+      - "traefik.http.services.service-geocity.loadbalancer.server.port=80"
+      - "traefik.http.middlewares.geoblock-geocity.plugin.geoblock.mode=enrich"
+      - "traefik.http.middlewares.geoblock-geocity.plugin.geoblock.databaseSources.city.path=/plugins-local/src/github.com/david-garcia-garcia/traefik-geoblock/testdata/GeoIP2-City-Test.mmdb"
+      - "traefik.http.middlewares.geoblock-geocity.plugin.geoblock.databaseSources.city.databaseType=mmdb"
+      - "traefik.http.middlewares.geoblock-geocity.plugin.geoblock.databaseSources.city.fieldsPreconfigured=maxmind_city"
+      - "traefik.http.middlewares.geoblock-geocity.plugin.geoblock.databaseSources.default_ip2location.enabled=false"
+      - "traefik.http.middlewares.geoblock-geocity.plugin.geoblock.countryHeader=X-Ipcountry"
+      - "traefik.http.middlewares.geoblock-geocity.plugin.geoblock.requestHeaderEnrich.X-Geo-City=city"
+      - "traefik.http.middlewares.geoblock-geocity.plugin.geoblock.requestHeaderEnrich.X-Geo-Latitude=latitude"
+      - "traefik.http.middlewares.geoblock-geocity.plugin.geoblock.requestHeaderEnrich.X-Geo-Longitude=longitude"
+
   whoami-merged:
     image: traefik/whoami
     container_name: "simple-service-merged"

@@ -28,5 +28,5 @@ See proposal.md and the run's explore brief. Measured with the vendored `maxmind
 
 ## Risks / Trade-offs
 
-- `pkg/dbwrappers` is not in the Yaegi CI set (`Makefile` `YAEGI_PACKAGES`). The `*float64` leaf is covered by native tests only. Risk: Yaegi decodes pointer leaves differently. Mitigation: the decode path is `reflect.New` on a basic type, the same mechanism the dest already uses for the struct itself.
+- `pkg/dbwrappers` is not in the Yaegi package-test set (`Makefile` `YAEGI_PACKAGES`). The `*float64` leaf under Yaegi is proven by the Docker/Pester route `/geocity` (Traefik runs the plugin in Yaegi), not by a package test.
 - A hand-written `fields` map that names a coordinate path without `type: float64` fails the whole MMDB Lookup (string leaf on a double), as any type mismatch does today. Docs say coordinates need `type: float64`.

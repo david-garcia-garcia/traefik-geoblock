@@ -51,8 +51,8 @@ Outside facts: `knowledge/research/ext_ipinfo_core-plus-fields` (Core/Plus schem
 
 - Q: Does a `*float64` leaf in a `reflect.StructOf` dest decode under Yaegi (Traefik's interpreter)?
   Rank: additive asked — new leaf type on a Field type this change creates; Desired 3 names hand-written MMDB coordinate fields
-  Decision: assumed — `pkg/dbwrappers` is not in the Makefile `YAEGI_PACKAGES` set, so CI cannot measure it; the existing dest already relies on `reflect.StructOf` with typed scalar leaves, and the decoder's pointer path is plain `reflect.New`. Native tests cover decode; note it in the PR as untested under Yaegi.
-  By: explore
+  Decision: resolved — the Docker/Pester route `/geocity` (`maxmind_city` on `testdata/GeoIP2-City-Test.mmdb`) runs the plugin inside Traefik under Yaegi and writes `X-Geo-Latitude: 51.5142` / `X-Geo-Longitude: -0.0931`, and `null` for an IP with no `location`. Local `./Test-Integration.ps1`: 67 passed, 0 failed.
+  By: implement
 - Q: When two sources merge, can `latitude` come from one source and `longitude` from another?
   Rank: additive asked — new keys on the existing per-key `FillEmpty`; Desired 1 names the keys
   Decision: assumed — keep per-key fill. Every shipped preset maps both axes together, and both BIN axes empty together under the `0,0` rule, so a mixed pair needs a hand-written map that names only one axis.

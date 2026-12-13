@@ -655,6 +655,23 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
         }
     }
 
+    Context "MaxMind City test file coordinates" {
+        It "Should enrich latitude and longitude from location" {
+            $response = (curl -s -H "X-Real-IP: $($script:TestIPs.MaxMindDummyGB)" "$script:BaseUrl/geocity") -join "`n"
+            $response | Should -Match "X-Ipcountry:\s*GB"
+            $response | Should -Match "X-Geo-City:\s*London"
+            $response | Should -Match "X-Geo-Latitude:\s*51\.5142"
+            $response | Should -Match "X-Geo-Longitude:\s*-0\.0931"
+        }
+
+        It "Should write null when the record has no location" {
+            # 2.3.3.0/24 in GeoIP2-City-Test.mmdb has no location map.
+            $response = (curl -s -H "X-Real-IP: 2.3.3.1" "$script:BaseUrl/geocity") -join "`n"
+            $response | Should -Match "X-Geo-Latitude:\s*null"
+            $response | Should -Match "X-Geo-Longitude:\s*null"
+        }
+    }
+
     Context "Token-protected database download (local .env)" {
         # Skipped in CI unless the matching token is set. Asserts Traefik plugin logs
         # only (never dumps logs — download URLs must not appear in test output).
