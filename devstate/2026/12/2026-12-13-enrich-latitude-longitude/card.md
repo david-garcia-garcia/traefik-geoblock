@@ -17,8 +17,8 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: a1a3609
-Owner decision: None.
+Reviewed head: 3ee2ed0
+Owner decision: Required. See Explore Decisions.
 
 ## Review scores
 | Measure | Result | What it means |
@@ -51,7 +51,10 @@ None.
 Ticket 2026-12-13-enrich-latitude-longitude on branch 2026-12-13-enrich-latitude-longitude targeting master; PR https://github.com/david-garcia-garcia/traefik-geoblock/pull/100; CI not seen.
 
 ## Explore Decisions
-None.
+| Question | Rank | Decision | By |
+| --- | --- | --- | --- |
+| Does a `*float64` leaf in a `reflect.StructOf` dest decode under Yaegi (Traefik's interpreter)? | additive asked — new leaf type on a Field type this change creates; Desired 3 names hand-written MMDB coordinate fields | assumed — `pkg/dbwrappers` is not in the Makefile `YAEGI_PACKAGES` set, so CI cannot measure it; the existing dest already relies on `reflect.StructOf` with typed scalar leaves, and the decoder's pointer path is plain `reflect.New`. Native tests cover decode; note it in the PR as untested under Yaegi. | explore |
+
 
 ## Findings
 None.
@@ -66,7 +69,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | a1a3609d1a1fd7ef240b389fcb6aa8238b3e087f | Card must match the branch you measured |
+| Reviewed head | 3ee2ed06a73a695d06c472b8d71aee4548fb0c61 | Card must match the branch you measured |
 
 ### Stored data model
 None.
