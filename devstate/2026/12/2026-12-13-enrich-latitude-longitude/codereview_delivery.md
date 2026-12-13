@@ -18,7 +18,7 @@ On BIN, `Get_all`'s float32 `Latitude` / `Longitude` become columns `latitude` /
 
 Presets map coordinates only where the data exists:
 - `maxmind_city` / `maxmind_enterprise` (and their aliases) and `ipinfo_core` / `ipinfo_plus`, all as `float64`.
-- IP2Location packages the vendor's own `latitude_position` table marks (DB5, DB6, DB8, DB9, DB10, DB11 up; LITE DB5/DB9/DB11), through a new `coords` flag on the package matrix.
+- IP2Location packages the vendor's own `latitude_position` table marks (DB5, DB6, DB8, DB9, DB10, DB11 up; the LITE presets of the same codes), through a new `coords` flag on the package matrix.
 - The generic `ip2location` preset.
 
 A Docker/Pester route `/geocity` runs a `maxmind_city` row inside Traefik (Yaegi) to prove the pointer leaf there. A pre-existing test assertion that broke on the calendar (any WARN in the log, now that the seed is more than two months old) checks only the line it is about.
