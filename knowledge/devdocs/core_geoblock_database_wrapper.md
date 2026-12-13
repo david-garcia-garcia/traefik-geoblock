@@ -24,7 +24,7 @@ _Avoid_: treating a missing `defaultFile` with no URL as optional
 
 ## Overview
 
-`pkg/dbwrappers` owns BIN and MMDB open/hot-swap and the named presets. `BIN.LookupRecord` and `MMDB.LookupRecord` take a `FieldMap` (path → Field) and fill a `Record`. MMDB decode uses each Field's type (`string` or `uint32`) so unused keys are skipped. The plugin never type-asserts a wrapper. Prepare expands `fieldsPreconfigured` into that map.
+`pkg/dbwrappers` owns BIN and MMDB open/hot-swap and the named presets. `BIN.LookupRecord` and `MMDB.LookupRecord` take a `FieldMap` (path → Field) and fill a `Record`. MMDB decode uses each Field's type (`string`, `uint32`, or `float64` as a `*float64` leaf, nil when absent) so unused keys are skipped. BIN coordinates come from `Get_all` float32 `Latitude` / `Longitude`; a `0,0` pair is empty. The plugin never type-asserts a wrapper. Prepare expands `fieldsPreconfigured` into that map.
 
 ## How to use
 

@@ -69,6 +69,7 @@ func TestRequestHeaderEnrich(t *testing.T) {
 ## Gotchas
 
 - LITE DB1 has country only. Region/city/ISP/domain/ASN integration asserts must not require values the BIN cannot supply. Paid DB8 lives at `testdata/IP2LOCATION-DB8.BIN` (gitignored); package tests skip if it is absent. ASN needs `IP2LOCATION-LITE-ASN.IPV6.BIN` (or `IP2LOCATION_ASN_BIN`). ASN auto-update does not download without a token.
+- MaxMind City test file is `testdata/GeoIP2-City-Test.mmdb` (MaxMind-DB test data). `/geocity` compose and coordinate package tests use `81.2.69.142` (`51.5142` / `-0.0931`) and `2.3.3.1` (no `location`, so `null`).
 - IPinfo Lite snapshot is `seeds/ipinfo_lite.mmdb`. Provider tests and `/ipinfo` compose use it. `/ipinfo` enriches every Lite column (country, country_name, continent, continent_code, isp, domain, asn). ASN strings are `AS…`.
 - MaxMind dummy seed is `seeds/GeoIP2-Country-Test.mmdb`. `/maxmind` compose uses dummy IPs `81.2.69.142` (GB) and `175.16.199.1` (CN), not 8.8.8.8.
 - Compose seed labels are `databaseSources.<key>.path`, `databaseType`, and `fields` or `fieldsPreconfigured`. `/merged` enables BIN LITE and IPinfo Lite on one middleware to prove merge (country from BIN, ASN/continent from IPinfo).
