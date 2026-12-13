@@ -13,6 +13,7 @@ import (
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbprovider"
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbsource"
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/fileutils"
+	ip2loc "github.com/ip2location/ip2location-go/v9"
 )
 
 func TestBIN_LookupWithoutASN(t *testing.T) {
@@ -242,5 +243,47 @@ func TestBIN_LookupWithASNFile(t *testing.T) {
 	}
 	if rec.Asn == "" {
 		t.Error("expected ASN from ASN BIN for 8.8.8.8")
+	}
+}
+
+func TestBINColumn_Coordinates(t *testing.T) {
+	cases := []struct {
+		lat, lon         float32
+		wantLat, wantLon string
+	}{
+		{41.85003, -87.65005, "41.85003", "-87.65005"},
+		{0, 0, "", ""},
+		{0, 32.5, "0", "32.5"},
+		{-1.5, 0, "-1.5", "0"},
+	}
+	for _, tc := range cases {
+		rec := ip2loc.IP2Locationrecord{Latitude: tc.lat, Longitude: tc.lon}
+		if got := binColumn(rec, binLatitudePath); got != tc.wantLat {
+			t.Errorf("lat(%v,%v)=%q want %q", tc.lat, tc.lon, got, tc.wantLat)
+		}
+		if got := binColumn(rec, binLongitudePath); got != tc.wantLon {
+			t.Errorf("lon(%v,%v)=%q want %q", tc.lat, tc.lon, got, tc.wantLon)
+		}
+	}
+}
+
+func TestBIN_LiteDB1CoordinatesEmpty(t *testing.T) {
+	Reset()
+	t.Cleanup(Reset)
+
+	bin, err := OpenBIN(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
+	if err != nil {
+		t.Fatalf("OpenBIN: %v", err)
+	}
+	// The generic preset maps coordinates; DB1 has no column, so Get_all returns 0,0.
+	rec, err := bin.LookupRecord("8.8.8.8", mustFields(t, PresetIP2Location))
+	if err != nil {
+		t.Fatalf("Lookup: %v", err)
+	}
+	if rec.Country != "US" {
+		t.Errorf("country: %q", rec.Country)
+	}
+	if rec.Latitude != "" || rec.Longitude != "" {
+		t.Errorf("DB1 coordinates must be empty: lat=%q lon=%q", rec.Latitude, rec.Longitude)
 	}
 }

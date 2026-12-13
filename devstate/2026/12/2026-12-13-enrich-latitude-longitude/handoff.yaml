@@ -1,0 +1,16 @@
+issueKey: 2026-12-13-enrich-latitude-longitude
+jobName: 2026-12-13-enrich-latitude-longitude
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: traefik-geoblock
+destBranch: master
+qualify: qualified
+src: 4f416367623b943b
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: enrich-latitude-longitude
+pr: { id: 100, url: https://github.com/david-garcia-garcia/traefik-geoblock/pull/100 }

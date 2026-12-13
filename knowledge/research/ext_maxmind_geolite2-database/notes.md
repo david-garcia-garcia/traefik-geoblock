@@ -201,3 +201,9 @@ Conflicts:
 - https://github.com/oschwald/maxminddb-golang (module v1.13.1, vendored)
 - https://github.com/maxmind/MaxMind-DB/tree/main/test-data
 - https://github.com/david-garcia-garcia/traefik-geoblock/issues/52
+
+## City coordinates: `location.latitude` / `location.longitude`
+
+City and Enterprise binary records carry coordinates under the nested `location` map. Decoded with vendored oschwald v1.13.1 from the official test files, `location.latitude` / `location.longitude` are MMDB **double** (Go `float64`), e.g. `51.5142` for `81.2.69.160`. A record may lack `location`; a typed scalar leaf then stays `0`, a pointer leaf stays `nil`. A leaf type that does not match the stored type fails the whole `Lookup`.
+
+Extract: [.sources/geoip2-city-test.mmdb-probe.md](.sources/geoip2-city-test.mmdb-probe.md)

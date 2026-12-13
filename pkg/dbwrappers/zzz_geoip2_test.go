@@ -206,3 +206,48 @@ func TestGeoIP2_DownloadThroughComponent(t *testing.T) {
 		t.Fatalf("downloaded lookup: rec=%+v err=%v", rec, err)
 	}
 }
+
+// testCityMMDB is MaxMind's GeoIP2-City-Test.mmdb (maxmind/MaxMind-DB test-data).
+func testCityMMDB(t *testing.T) string {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller failed")
+	}
+	p := filepath.Join(filepath.Dir(file), "..", "..", "testdata", "GeoIP2-City-Test.mmdb")
+	if !fileutils.Exists(p) {
+		t.Fatal("GeoIP2-City-Test.mmdb not found; commit it under testdata/")
+	}
+	return p
+}
+
+func TestGeoIP2_CityCoordinates(t *testing.T) {
+	Reset()
+	t.Cleanup(Reset)
+
+	mmdb, err := OpenMMDB(holdCtx(t), MMDBConfig{Source: dbsource.Config{Path: testCityMMDB(t)}}, testLogger())
+	if err != nil {
+		t.Fatalf("OpenMMDB: %v", err)
+	}
+	fields := mustFields(t, PresetMaxMindCity)
+
+	gb, err := mmdb.LookupRecord(dummyGB, fields)
+	if err != nil {
+		t.Fatalf("Lookup %s: %v", dummyGB, err)
+	}
+	if gb.Country != "GB" || gb.City != "London" {
+		t.Errorf("geo: %+v", gb)
+	}
+	if gb.Latitude != "51.5142" || gb.Longitude != "-0.0931" {
+		t.Errorf("coordinates: lat=%q lon=%q", gb.Latitude, gb.Longitude)
+	}
+
+	// 2.3.3.0/24 has no location map in the test file: coordinates stay empty, not 0.
+	none, err := mmdb.LookupRecord("2.3.3.1", fields)
+	if err != nil {
+		t.Fatalf("Lookup 2.3.3.1: %v", err)
+	}
+	if none.Latitude != "" || none.Longitude != "" {
+		t.Errorf("absent location must be empty: lat=%q lon=%q", none.Latitude, none.Longitude)
+	}
+}

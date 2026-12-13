@@ -90,7 +90,7 @@ type Config struct {
 	LogStatusDetailHeader string // Header to write detailed status to (on REQUEST): "pass:{reason}" or "block:{reason}"
 
 	// RequestHeaderEnrich maps request header names to metadata keys
-	// (country, country_name, continent, continent_code, region, city, isp, domain, asn).
+	// (country, country_name, continent, continent_code, region, city, latitude, longitude, isp, domain, asn).
 	// Empty or unavailable fields are written as EnrichNullAlias ("null").
 	RequestHeaderEnrich map[string]string `json:"requestHeaderEnrich,omitempty" mapstructure:"requestHeaderEnrich"`
 

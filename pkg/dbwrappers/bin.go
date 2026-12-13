@@ -3,6 +3,7 @@ package dbwrappers
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -23,6 +24,9 @@ const (
 	DefaultBINMinAge = 30 * 24 * time.Hour
 	// binASNPath is the IP2Location Get_all column name for ASN.
 	binASNPath = "asn"
+	// binLatitudePath and binLongitudePath are the Get_all coordinate columns.
+	binLatitudePath  = "latitude"
+	binLongitudePath = "longitude"
 )
 
 // BINConfig is one BIN file to resolve, open, and keep current.
@@ -218,6 +222,10 @@ func binColumn(rec ip2loc.IP2Locationrecord, path string) string {
 		return usableMeta(rec.Region)
 	case "city":
 		return usableMeta(rec.City)
+	case binLatitudePath:
+		return usableCoord(rec.Latitude, rec.Longitude)
+	case binLongitudePath:
+		return usableCoord(rec.Longitude, rec.Latitude)
 	case "isp":
 		return usableMeta(rec.Isp)
 	case "domain":
@@ -261,4 +269,21 @@ func usableMeta(value string) string {
 		return ""
 	}
 	return value
+}
+
+// usableCoord is one Get_all coordinate as a decimal string. The vendor leaves
+// both axes at 0 when the package has no coordinate column or the row has no
+// data, so a 0,0 pair is empty. One 0 axis with the other set is a real
+// coordinate (equator or prime meridian) and is kept.
+func usableCoord(value, other float32) string {
+	if value == 0 && other == 0 {
+		return ""
+	}
+	return formatCoord(value)
+}
+
+// formatCoord is the shortest decimal that round-trips a float32 (IP2Location
+// coordinates), so 41.85003 does not print as 41.850029.
+func formatCoord(coord float32) string {
+	return strconv.FormatFloat(float64(coord), 'f', -1, 32)
 }

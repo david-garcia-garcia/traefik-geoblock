@@ -115,6 +115,8 @@ http:
             X-Geo-Continent-Code: continent_code
             X-Geo-Region: region
             X-Geo-City: city
+            X-Geo-Latitude: latitude
+            X-Geo-Longitude: longitude
             X-Geo-Isp: isp
             X-Geo-Domain: domain
             X-Geo-Asn: asn
@@ -287,7 +289,7 @@ Token and account downloads are operator rows (any key name). Set `archive` on p
 
 ### `fieldsPreconfigured`
 
-`fieldsPreconfigured` names a vendor column map. Record keys you can map in `requestHeaderEnrich` are `country`, `country_name`, `continent`, `continent_code`, `region`, `city`, `isp`, `domain`, `asn`. Extra vendor columns (coords, ZIP, timezone, privacy flags) stay unused.
+`fieldsPreconfigured` names a vendor column map. Record keys you can map in `requestHeaderEnrich` are `country`, `country_name`, `continent`, `continent_code`, `region`, `city`, `latitude`, `longitude`, `isp`, `domain`, `asn`. Coordinates are decimal strings (`51.5142`); an IP with no coordinate writes `null`. Extra vendor columns (ZIP, timezone, privacy flags) stay unused.
 
 Every shipped name — IP2Location DB/LITE/ASN `file=` codes, IPinfo Lite/Core/Plus, MaxMind Country/City/ASN/ISP/Domain/Enterprise, and `geolite2_*` / `geoip2_*` aliases — is listed in [docs/fields-preconfigured.md](docs/fields-preconfigured.md).
 
@@ -304,7 +306,12 @@ custom:
     autonomous_system_number:
       key: asn
       type: uint32
+    location.latitude:
+      key: latitude
+      type: float64
 ```
+
+`type` is `string` (default), `uint32`, or `float64`. It must match how the file stores the value, or the lookup for that row fails. MaxMind ASN numbers are `uint32`; MaxMind and IPinfo coordinates are `float64`.
 
 ### Which file is used
 

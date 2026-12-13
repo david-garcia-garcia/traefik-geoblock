@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-13-enrich-latitude-longitude",
+  "jobName": "2026-12-13-enrich-latitude-longitude",
+  "startedAt": "2026-12-13T11:22:45.392Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-13T11:24:48.536Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-13T11:27:32.892Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-13T11:29:28.361Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-13T11:40:30.030Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-13T11:44:59.479Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-13T11:45:35.614Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-13T11:46:07.560Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-13T11:51:14.821Z"
+    }
+  }
+}

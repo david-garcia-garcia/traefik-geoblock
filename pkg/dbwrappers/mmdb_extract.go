@@ -16,12 +16,20 @@ var stringLeaf = reflect.TypeOf("")
 // uint32Leaf is the dest type for FieldTypeUint32 (MaxMind ASN).
 var uint32Leaf = reflect.TypeOf(uint32(0))
 
+// float64PtrLeaf is the dest type for FieldTypeFloat64 (coordinates). A pointer
+// stays nil when the path is absent, so a missing coordinate is not written as 0.
+var float64PtrLeaf = reflect.TypeOf((*float64)(nil))
+
 // destType is the reflect type for this Field's MMDB scalar.
 func destType(field Field) reflect.Type {
-	if field.scalarType() == FieldTypeUint32 {
+	switch field.scalarType() {
+	case FieldTypeUint32:
 		return uint32Leaf
+	case FieldTypeFloat64:
+		return float64PtrLeaf
+	default:
+		return stringLeaf
 	}
-	return stringLeaf
 }
 
 // mmdbExtract is a FieldMap compiled into a dest that names only those paths.
@@ -241,6 +249,13 @@ func (e *mmdbExtract) record(dest any) dbprovider.Record {
 		}
 		if !ok || !cur.IsValid() {
 			continue
+		}
+		// float64 leaves are pointers: nil means the path was absent, so the key stays empty.
+		if cur.Kind() == reflect.Ptr {
+			if cur.IsNil() {
+				continue
+			}
+			cur = cur.Elem()
 		}
 		if cur.Kind() == reflect.String {
 			if text := strings.TrimSpace(cur.String()); text != "" {

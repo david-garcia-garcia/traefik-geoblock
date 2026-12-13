@@ -38,6 +38,8 @@ func registerIPinfo() {
 	core := lite.Clone()
 	core["region"] = Field{Key: dbprovider.MetaRegion}
 	core["city"] = Field{Key: dbprovider.MetaCity}
+	core["latitude"] = Field{Key: dbprovider.MetaLatitude, Type: FieldTypeFloat64}
+	core["longitude"] = Field{Key: dbprovider.MetaLongitude, Type: FieldTypeFloat64}
 	register(PresetIPinfoLite, dbsource.TypeMMDB, lite)
 	register(PresetIPinfoCore, dbsource.TypeMMDB, core)
 	register(PresetIPinfoPlus, dbsource.TypeMMDB, core.Clone())
@@ -54,6 +56,8 @@ func registerMaxMind() {
 	city := country.Clone()
 	city["subdivisions.0.iso_code"] = Field{Key: dbprovider.MetaRegion}
 	city["city.names.en"] = Field{Key: dbprovider.MetaCity}
+	city["location.latitude"] = Field{Key: dbprovider.MetaLatitude, Type: FieldTypeFloat64}
+	city["location.longitude"] = Field{Key: dbprovider.MetaLongitude, Type: FieldTypeFloat64}
 	asn := FieldMap{
 		"autonomous_system_number":       {Key: dbprovider.MetaAsn, Type: FieldTypeUint32},
 		"autonomous_system_organization": {Key: dbprovider.MetaIsp},

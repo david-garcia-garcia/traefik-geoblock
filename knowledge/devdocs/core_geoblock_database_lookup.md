@@ -10,11 +10,11 @@ _Avoid_: `databaseProvider` as a Traefik config key; calling this a Provider in 
 Country, region, city, ISP, domain, and ASN for one IP. Lookup writes country onto `countryHeader`. The block stage reads that header. Other fields may be empty.
 
 **requestHeaderEnrich**:
-Traefik map of request header name → metadata key (`country`, `country_name`, `continent`, `continent_code`, `region`, `city`, `isp`, `domain`, `asn`).
+Traefik map of request header name → metadata key (`country`, `country_name`, `continent`, `continent_code`, `region`, `city`, `latitude`, `longitude`, `isp`, `domain`, `asn`).
 
 ## Overview
 
-`NewCore` opens enabled `databaseSources` only when `mode` is `enrich` or `enrichandblock`. Request path calls `Lookup` and gets a `Record`, then writes `countryHeader` and `requestHeaderEnrich`. An empty field is the string `null`. Country on a private IP is `PRIVATE`. A public IP no enabled source returns a country for is `XX`. A `bin` miss (`country_short` `-`) is empty on the Record so a later source may fill country; a BIN-only miss still yields `XX`. `block` and `disabled` do not open catalog sources. A `bin` LITE DB1 is country-only. Region/city/ISP/domain need a richer BIN. ASN LITE is a second `bin` row with `fieldsPreconfigured: ip2location_asn` (no shipped seed). An `mmdb` row decodes only the operator or preset Field paths (type `string` or `uint32`). The bundled seeds are `ipinfo_lite.mmdb` and official dummy `GeoIP2-Country-Test.mmdb`. Shipped `default_geolite` is a disabled unofficial Country GET.
+`NewCore` opens enabled `databaseSources` only when `mode` is `enrich` or `enrichandblock`. Request path calls `Lookup` and gets a `Record`, then writes `countryHeader` and `requestHeaderEnrich`. An empty field is the string `null`. Country on a private IP is `PRIVATE`. A public IP no enabled source returns a country for is `XX`. A `bin` miss (`country_short` `-`) is empty on the Record so a later source may fill country; a BIN-only miss still yields `XX`. `block` and `disabled` do not open catalog sources. A `bin` LITE DB1 is country-only. Region/city/ISP/domain need a richer BIN; coordinates need DB5, DB6, DB8, DB9, DB10, or DB11 up (a `0,0` pair is empty). ASN LITE is a second `bin` row with `fieldsPreconfigured: ip2location_asn` (no shipped seed). An `mmdb` row decodes only the operator or preset Field paths (type `string`, `uint32`, or `float64`). A `float64` path absent for the IP stays empty (`null`), not `0`. The bundled seeds are `ipinfo_lite.mmdb` and official dummy `GeoIP2-Country-Test.mmdb`. Shipped `default_geolite` is a disabled unofficial Country GET.
 
 ## How to use
 

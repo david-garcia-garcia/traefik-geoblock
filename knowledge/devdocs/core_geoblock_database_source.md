@@ -11,7 +11,7 @@ Named map `databaseSources`. Each row has format (`databaseType`), optional `pat
 _Avoid_: `databaseProvider`, `vendor`, vendor pointers (`*_source_*`), `databaseDownloads`
 
 **fields**:
-Operator map of on-disk path → Record key (`country_short` → `country`, `country.iso_code` → `country`). A value may be that key string (MMDB type `string`) or `{key, type}` with `type` `string` or `uint32`. `maxmind_asn` sets `autonomous_system_number` to `uint32`. Do not set with `fieldsPreconfigured`.
+Operator map of on-disk path → Record key (`country_short` → `country`, `country.iso_code` → `country`). A value may be that key string (MMDB type `string`) or `{key, type}` with `type` `string`, `uint32`, or `float64`. `maxmind_asn` sets `autonomous_system_number` to `uint32`; City/Enterprise and IPinfo Core/Plus coordinates are `float64`. A type that does not match the stored value fails that row's lookup. Do not set with `fieldsPreconfigured`.
 _Avoid_: allowlist of Record keys; combining with a preset; inferring MMDB type from the Record key
 
 **fieldsPreconfigured**:
