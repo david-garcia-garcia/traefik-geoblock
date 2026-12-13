@@ -88,7 +88,6 @@ func TestStringifyMMDB(t *testing.T) {
 		{float64(-0.0931), "-0.0931"},
 		{float64(13), "13"},
 		{float64(0.000001), "0.000001"},
-		{float32(41.85003), "41.85003"},
 	}
 	for _, tc := range cases {
 		if got := stringifyMMDB(dbprovider.MetaLatitude, tc.val); got != tc.want {
@@ -200,7 +199,8 @@ func TestPreset_BINCoordinates(t *testing.T) {
 	with := []string{
 		"ip2location_db5", "ip2location_db6", "ip2location_db8", "ip2location_db9", "ip2location_db10",
 		"ip2location_db11", "ip2location_db24", "ip2location_db26",
-		"ip2location_lite_db5", "ip2location_lite_db9", "ip2location_lite_db11",
+		"ip2location_lite_db5", "ip2location_lite_db6", "ip2location_lite_db8", "ip2location_lite_db9",
+		"ip2location_lite_db10", "ip2location_lite_db11",
 		PresetIP2Location,
 	}
 	for _, name := range with {

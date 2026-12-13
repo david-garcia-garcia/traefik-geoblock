@@ -8,7 +8,7 @@
 - MMDB Field type `float64`. An absent path stays empty (header `null`), not `0`.
 - Coordinates are written as the shortest round-trip decimal, no exponent.
 - Presets: `maxmind_city` / `maxmind_enterprise` (and their `geolite2_*` / `geoip2_*` aliases) map `location.latitude` / `location.longitude`; `ipinfo_core` / `ipinfo_plus` map `latitude` / `longitude`; all as `float64`.
-- IP2Location BIN: columns `latitude` / `longitude` from `Get_all`. A `0,0` pair is empty. Presets map them only on packages whose vendor table has the columns (DB5, DB6, DB8, DB9, DB10, DB11–DB26; LITE DB5, DB9, DB11) and on the generic `ip2location` preset.
+- IP2Location BIN: columns `latitude` / `longitude` from `Get_all`. A `0,0` pair is empty. Presets map them only on packages whose vendor table has the columns (DB5, DB6, DB8, DB9, DB10, DB11–DB26; LITE DB5, DB6, DB8, DB9, DB10, DB11) and on the generic `ip2location` preset.
 - Docs: README key list and enrich example, `docs/fields-preconfigured.md` key list and preset tables, `Config.RequestHeaderEnrich` comment.
 
 Out: coordinates in allow/block rules; other unused vendor columns (postal code, timezone, accuracy radius).

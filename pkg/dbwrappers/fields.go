@@ -215,8 +215,6 @@ func stringifyMMDB(key string, val any) string {
 		s = strconv.FormatInt(typed, 10)
 	case int:
 		s = strconv.Itoa(typed)
-	case float32:
-		s = formatCoord(typed)
 	case float64:
 		s = strconv.FormatFloat(typed, 'f', -1, 64)
 	case bool:
@@ -234,10 +232,4 @@ func stringifyMMDB(key string, val any) string {
 		}
 	}
 	return s
-}
-
-// formatCoord is the shortest decimal that round-trips a float32 (IP2Location
-// coordinates), so 41.85003 does not print as 41.850029.
-func formatCoord(v float32) string {
-	return strconv.FormatFloat(float64(v), 'f', -1, 32)
 }

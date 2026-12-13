@@ -3,6 +3,7 @@ package dbwrappers
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -279,4 +280,10 @@ func usableCoord(value, other float32) string {
 		return ""
 	}
 	return formatCoord(value)
+}
+
+// formatCoord is the shortest decimal that round-trips a float32 (IP2Location
+// coordinates), so 41.85003 does not print as 41.850029.
+func formatCoord(coord float32) string {
+	return strconv.FormatFloat(float64(coord), 'f', -1, 32)
 }

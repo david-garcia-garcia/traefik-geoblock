@@ -250,6 +250,7 @@ func (e *mmdbExtract) record(dest any) dbprovider.Record {
 		if !ok || !cur.IsValid() {
 			continue
 		}
+		// float64 leaves are pointers: nil means the path was absent, so the key stays empty.
 		if cur.Kind() == reflect.Ptr {
 			if cur.IsNil() {
 				continue

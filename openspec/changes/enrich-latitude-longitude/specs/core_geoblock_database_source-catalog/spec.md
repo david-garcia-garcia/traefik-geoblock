@@ -38,7 +38,7 @@ The Record SHALL have keys `latitude` and `longitude`. `requestHeaderEnrich` and
 - **THEN** the request carries that header with value `null`
 
 ### Requirement: Coordinate presets
-`maxmind_city` and `maxmind_enterprise` (and their aliases) SHALL map `location.latitude` and `location.longitude` with type `float64`. `ipinfo_core` and `ipinfo_plus` SHALL map flat `latitude` and `longitude` with type `float64`. IP2Location BIN presets SHALL map columns `latitude` and `longitude` only on packages whose vendor table has them (DB5, DB6, DB8, DB9, DB10, DB11–DB26; LITE DB5, DB9, DB11) and on the generic `ip2location`. Other presets SHALL NOT map coordinates.
+`maxmind_city` and `maxmind_enterprise` (and their aliases) SHALL map `location.latitude` and `location.longitude` with type `float64`. `ipinfo_core` and `ipinfo_plus` SHALL map flat `latitude` and `longitude` with type `float64`. IP2Location BIN presets SHALL map columns `latitude` and `longitude` only on packages whose vendor table has them (DB5, DB6, DB8, DB9, DB10, DB11–DB26; LITE DB5, DB6, DB8, DB9, DB10, DB11) and on the generic `ip2location`. Other presets SHALL NOT map coordinates.
 
 #### Scenario: IPinfo Core preset names coordinates
 - **WHEN** `fieldsPreconfigured` is `ipinfo_core`

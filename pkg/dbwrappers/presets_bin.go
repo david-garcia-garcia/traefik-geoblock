@@ -20,7 +20,7 @@ func registerBINPresets() {
 	// Official matrix: https://github.com/ip2location/sample-databases
 	// coords follows the vendor latitude_position table (ip2location-go v9):
 	// DB5, DB6, DB8, DB9, DB10 and DB11 up carry latitude/longitude.
-	db := map[int]binCols{
+	db := map[int]ip2locPackageColumns{
 		1:  {},
 		2:  {isp: true},
 		3:  {city: true},
@@ -56,34 +56,34 @@ func registerBINPresets() {
 	}
 	// Generic commercial package: best effort. A package without a column
 	// leaves it empty (unavailable strings, 0,0 coordinates).
-	register(PresetIP2Location, dbsource.TypeBIN, ip2locMap(binCols{city: true, isp: true, domain: true, coords: true}))
-	register(PresetIP2LocationLite, dbsource.TypeBIN, ip2locMap(binCols{}))
+	register(PresetIP2Location, dbsource.TypeBIN, ip2locMap(ip2locPackageColumns{city: true, isp: true, domain: true, coords: true}))
+	register(PresetIP2LocationLite, dbsource.TypeBIN, ip2locMap(ip2locPackageColumns{}))
 	register(PresetIP2LocationASN, dbsource.TypeBIN, FieldMap{"asn": {Key: dbprovider.MetaAsn}})
 }
 
-// binCols is which optional Get_all columns one IP2Location package has.
-type binCols struct{ city, isp, domain, asn, coords bool }
+// ip2locPackageColumns is which optional Get_all columns one IP2Location package has.
+type ip2locPackageColumns struct{ city, isp, domain, asn, coords bool }
 
 // ip2locMap is the IP2Location Record keys for the enabled columns.
-func ip2locMap(c binCols) FieldMap {
+func ip2locMap(columns ip2locPackageColumns) FieldMap {
 	m := FieldMap{
 		"country_short": {Key: dbprovider.MetaCountry},
 		"country_long":  {Key: dbprovider.MetaCountryName},
 	}
-	if c.city {
+	if columns.city {
 		m["region"] = Field{Key: dbprovider.MetaRegion}
 		m["city"] = Field{Key: dbprovider.MetaCity}
 	}
-	if c.isp {
+	if columns.isp {
 		m["isp"] = Field{Key: dbprovider.MetaIsp}
 	}
-	if c.domain {
+	if columns.domain {
 		m["domain"] = Field{Key: dbprovider.MetaDomain}
 	}
-	if c.asn {
+	if columns.asn {
 		m["asn"] = Field{Key: dbprovider.MetaAsn}
 	}
-	if c.coords {
+	if columns.coords {
 		m[binLatitudePath] = Field{Key: dbprovider.MetaLatitude}
 		m[binLongitudePath] = Field{Key: dbprovider.MetaLongitude}
 	}

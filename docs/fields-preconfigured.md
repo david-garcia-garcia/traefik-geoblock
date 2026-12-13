@@ -24,7 +24,7 @@ Put the package you own in `file=`. Codes are official download-client names (`D
 
 Free LITE DB1 (no token) is the reserved `default_ip2location` row.
 
-Coordinates (`latitude`, `longitude`) come from the packages that carry them (DB5, DB6, DB8, DB9, DB10, DB11 and up; LITE DB5, DB9, DB11). DB3, DB4 and DB7 have region and city but no coordinates. A row the vendor has no coordinate for (`0,0`) is `null`.
+Coordinates (`latitude`, `longitude`) come from the packages that carry them (DB5, DB6, DB8, DB9, DB10, DB11 and up; LITE DB5, DB6, DB8, DB9, DB10, DB11). DB3, DB4 and DB7 have region and city but no coordinates. A row the vendor has no coordinate for (`0,0`) is `null`.
 
 ### Commercial IPv6 BIN
 
