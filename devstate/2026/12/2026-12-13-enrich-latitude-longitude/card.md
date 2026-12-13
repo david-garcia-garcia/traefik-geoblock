@@ -28,17 +28,17 @@ A Docker/Pester route `/geocity` runs a `maxmind_city` row inside Traefik (Yaegi
 **End users.** None.
 
 ## Merge readiness
-In progress. 0 items remain.
+Ready for review. 0 items remain.
 
 Priority: P3 — missing capability with a workaround (a backend-side lookup); no current operator or user harm
-Reviewed head: 6507ca3
+Reviewed head: ce2e813
 Owner decision: None.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/49105642659 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -48,7 +48,7 @@ Owner decision: None.
 | Branch | 2026-12-13-enrich-latitude-longitude pushed | `git` |
 | OpenSpec | enrich-latitude-longitude | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/traefik-geoblock/pull/100 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build 49105642659 succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/49105642659 | https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/49105642659 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -69,7 +69,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-13-enrich-latitude-longitude on branch 2026-12-13-enrich-latitude-longitude targeting master; PR https://github.com/david-garcia-garcia/traefik-geoblock/pull/100; CI not seen.
+Ticket 2026-12-13-enrich-latitude-longitude on branch 2026-12-13-enrich-latitude-longitude targeting master; PR https://github.com/david-garcia-garcia/traefik-geoblock/pull/100; CI build 49105642659 succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/49105642659.
 
 ## Explore Decisions
 None.
@@ -95,7 +95,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 4 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 6507ca3fa2aa41447b24768cc0dcf89b86646921 | Card must match the branch you measured |
+| Reviewed head | ce2e81369f43ee03790375f947114797fe63fd18 | Card must match the branch you measured |
 
 ### Stored data model
 None.
