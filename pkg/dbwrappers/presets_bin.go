@@ -17,66 +17,75 @@ const (
 // registerBINPresets adds IP2Location DB1–DB26, LITE DB1–DB11, and ASN LITE.
 // Column sets follow the official IP2Location package comparison (Record keys only).
 func registerBINPresets() {
-	type cols struct{ city, isp, domain, asn bool }
 	// Official matrix: https://github.com/ip2location/sample-databases
-	db := map[int]cols{
+	// coords follows the vendor latitude_position table (ip2location-go v9):
+	// DB5, DB6, DB8, DB9, DB10 and DB11 up carry latitude/longitude.
+	db := map[int]binCols{
 		1:  {},
 		2:  {isp: true},
 		3:  {city: true},
 		4:  {city: true, isp: true},
-		5:  {city: true},
-		6:  {city: true, isp: true},
+		5:  {city: true, coords: true},
+		6:  {city: true, isp: true, coords: true},
 		7:  {city: true, isp: true, domain: true},
-		8:  {city: true, isp: true, domain: true},
-		9:  {city: true},
-		10: {city: true, isp: true, domain: true},
-		11: {city: true},
-		12: {city: true, isp: true, domain: true},
-		13: {city: true},
-		14: {city: true, isp: true, domain: true},
-		15: {city: true},
-		16: {city: true, isp: true, domain: true},
-		17: {city: true},
-		18: {city: true, isp: true, domain: true},
-		19: {city: true, isp: true, domain: true},
-		20: {city: true, isp: true, domain: true},
-		21: {city: true},
-		22: {city: true, isp: true, domain: true},
-		23: {city: true, isp: true, domain: true},
-		24: {city: true, isp: true, domain: true},
-		25: {city: true, isp: true, domain: true},
-		26: {city: true, isp: true, domain: true, asn: true},
+		8:  {city: true, isp: true, domain: true, coords: true},
+		9:  {city: true, coords: true},
+		10: {city: true, isp: true, domain: true, coords: true},
+		11: {city: true, coords: true},
+		12: {city: true, isp: true, domain: true, coords: true},
+		13: {city: true, coords: true},
+		14: {city: true, isp: true, domain: true, coords: true},
+		15: {city: true, coords: true},
+		16: {city: true, isp: true, domain: true, coords: true},
+		17: {city: true, coords: true},
+		18: {city: true, isp: true, domain: true, coords: true},
+		19: {city: true, isp: true, domain: true, coords: true},
+		20: {city: true, isp: true, domain: true, coords: true},
+		21: {city: true, coords: true},
+		22: {city: true, isp: true, domain: true, coords: true},
+		23: {city: true, isp: true, domain: true, coords: true},
+		24: {city: true, isp: true, domain: true, coords: true},
+		25: {city: true, isp: true, domain: true, coords: true},
+		26: {city: true, isp: true, domain: true, asn: true, coords: true},
 	}
 	for n, c := range db {
-		register(fmt.Sprintf("ip2location_db%d", n), dbsource.TypeBIN, ip2locMap(c.city, c.isp, c.domain, c.asn))
+		register(fmt.Sprintf("ip2location_db%d", n), dbsource.TypeBIN, ip2locMap(c))
 	}
 	for n := 1; n <= 11; n++ {
-		c := db[n]
-		register(fmt.Sprintf("ip2location_lite_db%d", n), dbsource.TypeBIN, ip2locMap(c.city, c.isp, c.domain, c.asn))
+		register(fmt.Sprintf("ip2location_lite_db%d", n), dbsource.TypeBIN, ip2locMap(db[n]))
 	}
-	register(PresetIP2Location, dbsource.TypeBIN, ip2locMap(true, true, true, false))
-	register(PresetIP2LocationLite, dbsource.TypeBIN, ip2locMap(false, false, false, false))
+	// Generic commercial package: best effort. A package without a column
+	// leaves it empty (unavailable strings, 0,0 coordinates).
+	register(PresetIP2Location, dbsource.TypeBIN, ip2locMap(binCols{city: true, isp: true, domain: true, coords: true}))
+	register(PresetIP2LocationLite, dbsource.TypeBIN, ip2locMap(binCols{}))
 	register(PresetIP2LocationASN, dbsource.TypeBIN, FieldMap{"asn": {Key: dbprovider.MetaAsn}})
 }
 
+// binCols is which optional Get_all columns one IP2Location package has.
+type binCols struct{ city, isp, domain, asn, coords bool }
+
 // ip2locMap is the IP2Location Record keys for the enabled columns.
-func ip2locMap(city, isp, domain, asn bool) FieldMap {
+func ip2locMap(c binCols) FieldMap {
 	m := FieldMap{
 		"country_short": {Key: dbprovider.MetaCountry},
 		"country_long":  {Key: dbprovider.MetaCountryName},
 	}
-	if city {
+	if c.city {
 		m["region"] = Field{Key: dbprovider.MetaRegion}
 		m["city"] = Field{Key: dbprovider.MetaCity}
 	}
-	if isp {
+	if c.isp {
 		m["isp"] = Field{Key: dbprovider.MetaIsp}
 	}
-	if domain {
+	if c.domain {
 		m["domain"] = Field{Key: dbprovider.MetaDomain}
 	}
-	if asn {
+	if c.asn {
 		m["asn"] = Field{Key: dbprovider.MetaAsn}
+	}
+	if c.coords {
+		m[binLatitudePath] = Field{Key: dbprovider.MetaLatitude}
+		m[binLongitudePath] = Field{Key: dbprovider.MetaLongitude}
 	}
 	return m
 }

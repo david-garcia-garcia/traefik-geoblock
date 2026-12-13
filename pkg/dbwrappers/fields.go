@@ -12,8 +12,9 @@ import (
 
 // MMDB scalar types on a Field. Empty Type is FieldTypeString.
 const (
-	FieldTypeString = "string"
-	FieldTypeUint32 = "uint32"
+	FieldTypeString  = "string"
+	FieldTypeUint32  = "uint32"
+	FieldTypeFloat64 = "float64"
 )
 
 const (
@@ -125,7 +126,7 @@ func fieldFromObject(obj map[string]any) (Field, error) {
 	if v, exists := obj[fieldYAMLType]; exists && v != nil {
 		text, ok := v.(string)
 		if !ok {
-			return Field{}, fmt.Errorf("%s must be %s or %s", fieldYAMLType, FieldTypeString, FieldTypeUint32)
+			return Field{}, fmt.Errorf("%s must be %s, %s or %s", fieldYAMLType, FieldTypeString, FieldTypeUint32, FieldTypeFloat64)
 		}
 		typeRaw = text
 	}
@@ -136,15 +137,17 @@ func fieldFromObject(obj map[string]any) (Field, error) {
 	return Field{Key: key, Type: kind}, nil
 }
 
-// normalizeFieldType is string or uint32. Empty is string.
+// normalizeFieldType is string, uint32 or float64. Empty is string.
 func normalizeFieldType(raw string) (string, error) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "", FieldTypeString:
 		return FieldTypeString, nil
 	case FieldTypeUint32:
 		return FieldTypeUint32, nil
+	case FieldTypeFloat64:
+		return FieldTypeFloat64, nil
 	default:
-		return "", fmt.Errorf("unknown field type %q (supported: %s, %s)", raw, FieldTypeString, FieldTypeUint32)
+		return "", fmt.Errorf("unknown field type %q (supported: %s, %s, %s)", raw, FieldTypeString, FieldTypeUint32, FieldTypeFloat64)
 	}
 }
 
@@ -212,6 +215,8 @@ func stringifyMMDB(key string, val any) string {
 		s = strconv.FormatInt(typed, 10)
 	case int:
 		s = strconv.Itoa(typed)
+	case float32:
+		s = formatCoord(typed)
 	case float64:
 		s = strconv.FormatFloat(typed, 'f', -1, 64)
 	case bool:
@@ -229,4 +234,10 @@ func stringifyMMDB(key string, val any) string {
 		}
 	}
 	return s
+}
+
+// formatCoord is the shortest decimal that round-trips a float32 (IP2Location
+// coordinates), so 41.85003 does not print as 41.850029.
+func formatCoord(v float32) string {
+	return strconv.FormatFloat(float64(v), 'f', -1, 32)
 }

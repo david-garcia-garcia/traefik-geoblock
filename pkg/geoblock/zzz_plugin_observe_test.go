@@ -5,9 +5,11 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"testing"
 
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbprovider"
+	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbwrappers"
 	"github.com/david-garcia-garcia/traefik-middleware-utilities/iplookup"
 )
 
@@ -694,6 +696,47 @@ func TestRequestHeaderEnrich(t *testing.T) {
 			t.Errorf("Lite city: got %q want null", req.Header.Get("X-Geo-City"))
 		}
 	})
+}
+
+func TestRequestHeaderEnrich_Coordinates(t *testing.T) {
+	handler, err := newRoute(holdCtx(t), &noopHandler{}, &Config{
+		Mode: ModeEnrich,
+		DatabaseSources: map[string]DatabaseSource{
+			DefaultIP2LocationCatalogKey: {Enabled: boolPtr(false), DatabaseType: "bin"},
+			"city": {
+				Path:                filepath.Join(moduleRoot(), "testdata", "GeoIP2-City-Test.mmdb"),
+				DatabaseType:        "mmdb",
+				FieldsPreconfigured: dbwrappers.PresetMaxMindCity,
+			},
+		},
+		DisallowedStatusCode: http.StatusForbidden,
+		IPHeaders:            []string{"x-real-ip"},
+		IPHeaderStrategy:     IPHeaderStrategyCheckFirst,
+		RequestHeaderEnrich: map[string]string{
+			"X-Geo-Latitude":  dbprovider.MetaLatitude,
+			"X-Geo-Longitude": dbprovider.MetaLongitude,
+		},
+	}, pluginName)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+
+	cases := []struct{ ip, lat, lon string }{
+		{"81.2.69.142", "51.5142", "-0.0931"},
+		// 2.3.3.0/24 has no location in the test file.
+		{"2.3.3.1", EnrichNullAlias, EnrichNullAlias},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(http.MethodGet, "/foobar", nil)
+		req.Header.Set("X-Real-IP", tc.ip)
+		handler.ServeHTTP(httptest.NewRecorder(), req)
+		if got := req.Header.Get("X-Geo-Latitude"); got != tc.lat {
+			t.Errorf("%s latitude: got %q want %q", tc.ip, got, tc.lat)
+		}
+		if got := req.Header.Get("X-Geo-Longitude"); got != tc.lon {
+			t.Errorf("%s longitude: got %q want %q", tc.ip, got, tc.lon)
+		}
+	}
 }
 
 func TestEnrichNullSentinel(t *testing.T) {

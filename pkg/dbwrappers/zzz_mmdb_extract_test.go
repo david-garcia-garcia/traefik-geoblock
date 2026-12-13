@@ -52,3 +52,23 @@ func TestCompileExtract_Uint32Leaf(t *testing.T) {
 		t.Fatalf("uint32 leaf: %s", extract.typ)
 	}
 }
+
+func TestCompileExtract_Float64PointerLeaf(t *testing.T) {
+	extract := compileExtract(FieldMap{
+		"latitude": {Key: dbprovider.MetaLatitude, Type: FieldTypeFloat64},
+	})
+	if extract.typ.NumField() != 1 || extract.typ.Field(0).Type != float64PtrLeaf {
+		t.Fatalf("float64 leaf: %s", extract.typ)
+	}
+
+	dest := extract.takeDest()
+	if rec := extract.record(dest); rec.Latitude != "" {
+		t.Errorf("nil leaf must stay empty, got %q", rec.Latitude)
+	}
+	v := -33.86785
+	reflect.ValueOf(dest).Elem().Field(0).Set(reflect.ValueOf(&v))
+	if rec := extract.record(dest); rec.Latitude != "-33.86785" {
+		t.Errorf("set leaf: got %q", rec.Latitude)
+	}
+	extract.putDest(dest)
+}

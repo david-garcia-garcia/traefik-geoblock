@@ -183,11 +183,18 @@ func TestOpenBIN_DatedWonBundledMissIsDebug(t *testing.T) {
 	if !strings.Contains(out, "bundled file not found") {
 		t.Fatalf("bundled miss should DEBUG: %s", out)
 	}
-	if strings.Contains(strings.ToLower(out), `level=warn`) && strings.Contains(out, "bundled file not found") {
-		t.Fatalf("dated-won bundled miss must not WARN: %s", out)
-	}
-	if strings.Contains(strings.ToLower(out), `level=error`) && strings.Contains(out, "bundled file not found") {
-		t.Fatalf("bundled miss must not Error: %s", out)
+	// Check the miss line itself: other lines (e.g. the seed's age WARN) may be WARN.
+	for _, line := range strings.Split(out, "\n") {
+		if !strings.Contains(line, "bundled file not found") {
+			continue
+		}
+		lower := strings.ToLower(line)
+		if strings.Contains(lower, `level=warn`) {
+			t.Fatalf("dated-won bundled miss must not WARN: %s", line)
+		}
+		if strings.Contains(lower, `level=error`) {
+			t.Fatalf("bundled miss must not Error: %s", line)
+		}
 	}
 }
 

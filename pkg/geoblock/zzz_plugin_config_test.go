@@ -167,7 +167,7 @@ func TestNew(t *testing.T) {
 					Path:         dbFilePath,
 					DatabaseType: dbsource.TypeBIN,
 					Fields: map[string]any{
-						"country_short": map[string]any{"key": dbprovider.MetaCountry, "type": "float64"},
+						"country_short": map[string]any{"key": dbprovider.MetaCountry, "type": "int32"},
 					},
 				},
 			},
