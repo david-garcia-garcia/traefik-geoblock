@@ -108,7 +108,7 @@ Sample MMDBs opened with vendored `github.com/oschwald/maxminddb-golang` v1.13.1
 | Payload | **flat** map | **flat** map |
 | `1.0.0.1` | `country_code=AU`, `country=Australia`, `continent=Oceania`, `continent_code=OC`, `region=New South Wales`, `region_code=NSW`, `city=Sydney`, `asn=AS13335`, `as_name=Cloudflare, Inc.`, `as_domain=cloudflare.com` | same geo/ASN keys plus `geoname_id`, `radius`, `as_changed`, `geo_changed`, privacy booleans |
 
-`network` decoded empty / absent in the MMDB payload (same as Lite). Empty Plus fields (`dma_code`, `carrier_name`, `mcc`, `mnc`, `privacy_name`) were omitted from the decoded map. There is **no** `isp` key. Tags such as `` `maxminddb:"country_code"` `` match these files. GeoIP2 paths (`country.iso_code`) do **not**.
+`latitude` / `longitude` decode as MMDB **double** (Go `float64`), e.g. `-33.86785` / `151.20732` for `1.0.0.1` in the Core sample. `network` decoded empty / absent in the MMDB payload (same as Lite). Empty Plus fields (`dma_code`, `carrier_name`, `mcc`, `mnc`, `privacy_name`) were omitted from the decoded map. There is **no** `isp` key. Tags such as `` `maxminddb:"country_code"` `` match these files. GeoIP2 paths (`country.iso_code`) do **not**.
 
 The sample-repo Core README still shows older download slugs `ipinfo_standard.*` and sample links `ipinfo_standard_sample.*`. On-disk sample files and the official Core page use `ipinfo_core.*`. Follow the official Core page for current slugs.
 
