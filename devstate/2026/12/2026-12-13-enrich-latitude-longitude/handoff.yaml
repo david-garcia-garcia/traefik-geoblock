@@ -1,0 +1,16 @@
+issueKey: 2026-12-13-enrich-latitude-longitude
+jobName: 2026-12-13-enrich-latitude-longitude
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: traefik-geoblock
+destBranch: master
+qualify: qualified
+src: 4f416367623b943b
+localTests: none
+requirement: requirement.md
+comments: none
+explore: none
+change: none
+pr: none
