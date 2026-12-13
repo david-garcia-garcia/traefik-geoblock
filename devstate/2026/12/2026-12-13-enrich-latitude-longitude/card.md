@@ -31,7 +31,7 @@ A Docker/Pester route `/geocity` runs a `maxmind_city` row inside Traefik (Yaegi
 In progress. 0 items remain.
 
 Priority: P3 — missing capability with a workaround (a backend-side lookup); no current operator or user harm
-Reviewed head: 4b87b88
+Reviewed head: 6507ca3
 Owner decision: None.
 
 ## Review scores
@@ -54,8 +54,12 @@ Owner decision: None.
 
 ## Specs
 Worktree:
-- [core_geoblock_database_lookup](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-13-enrich-latitude-longitude/openspec/changes/enrich-latitude-longitude/proposal.md) — modified
-- [core_geoblock_database_source-catalog](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-13-enrich-latitude-longitude/openspec/changes/enrich-latitude-longitude/proposal.md) — modified
+- [core_geoblock_database_lookup](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-13-enrich-latitude-longitude/openspec/changes/archive/2026-12-13-enrich-latitude-longitude/proposal.md) — modified
+- [core_geoblock_database_source-catalog](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-13-enrich-latitude-longitude/openspec/changes/archive/2026-12-13-enrich-latitude-longitude/proposal.md) — modified
+
+Completed:
+- [core_geoblock_database_lookup](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-13-enrich-latitude-longitude/openspec/specs/core_geoblock_database_lookup/spec.md) — modified
+- [core_geoblock_database_source-catalog](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-13-enrich-latitude-longitude/openspec/specs/core_geoblock_database_source-catalog/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -89,9 +93,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 4 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 4b87b887b57be0200b0eaceeaeb750a7674bcb29 | Card must match the branch you measured |
+| Reviewed head | 6507ca3fa2aa41447b24768cc0dcf89b86646921 | Card must match the branch you measured |
 
 ### Stored data model
 None.
