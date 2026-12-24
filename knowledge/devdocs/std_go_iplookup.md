@@ -13,7 +13,7 @@ The helper is `github.com/david-garcia-garcia/traefik-middleware-utilities/iploo
 ## How to use
 
 - Import `github.com/david-garcia-garcia/traefik-middleware-utilities/iplookup`. Construct with `New()`. Store prefixes with `AddCIDR(cidr, "")`. Look up with `Contains` and discard metadata. Pass the hop `net.IP` Plugin already chose.
-- Load static Config lists then directory `.txt` files through `loadIPBlockHelper`. A missing directory is debug, not fatal. After a version bump, `go mod vendor` and re-apply `scripts/apply-oschwald-yaegi-patch.ps1`.
+- Load static Config lists then directory `.txt` files through `loadIPBlockHelper`. A missing directory is debug, not fatal. After a version bump, run `go mod vendor`.
 - Do not import unused utilities packages. Do not reopen PR 86 or rewrite a local radix.
 
 ## Pattern snippet

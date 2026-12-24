@@ -40,7 +40,7 @@ _Avoid_: treating a missing `defaultFile` with no URL as optional
 
 ## Gotchas
 
-- **Do** open the Lite MMDB with `os.ReadFile` + `maxminddb.FromBytes`. After `go mod vendor`, run `scripts/apply-oschwald-yaegi-patch.ps1` so Yaegi never loads upstream mmap / `x/sys` (`incomplete type ifreq`).
+- **Do** open the Lite MMDB with `os.ReadFile` + `maxminddb.FromBytes`. Do not call `maxminddb.Open`: Yaegi v2 refuses its `mmap` without `fileMapping`. The vendored package needs Yaegi v2; v0 panics on `x/sys/unix` (`incomplete type ifreq`).
 - Sleep/Close on a URL-backed wrapper may wait out an in-flight GET (up to `dbutils.HTTPGetTimeout`, 30m). Reclaim parks that key only; other keys stay usable.
 - Ignore a late update with a closed flag set before Stop and a re-check before publish. Do not add a mutex around BIN `LookupRecord` for that ignore.
 - Neither format locks the published handle on the request path. Copy it once, then `Get_all` (BIN) or `Lookup` (MMDB) on that local. Path, Version, and SourcePath may be stale during hot-swap — accepted. After Close, a lookup fails on the `closed` atomic flag before it touches the pointer. BIN must not set `w.db` to nil (nil `Get_all` panics on `d.metaok`); MMDB may leave its pointer because a closed vendor reader fails its own lookups cleanly.
