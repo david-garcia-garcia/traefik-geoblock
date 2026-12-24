@@ -1283,3 +1283,51 @@ func TestNew_MergedBINAndIPinfo(t *testing.T) {
 		t.Errorf("continent: got %q want North America (IPinfo)", rec.Continent)
 	}
 }
+
+func TestNew_JSONLogFormatReachesBINLogger(t *testing.T) {
+	dbwrappers.Reset()
+	t.Cleanup(dbwrappers.Reset)
+
+	output := capturePluginStdout(t, func() {
+		_, err := newRoute(holdCtx(t), &noopHandler{}, &Config{
+			Mode:      ModeEnrich,
+			LogLevel:  "info",
+			LogFormat: "json",
+			DatabaseSources: map[string]DatabaseSource{
+				DefaultIP2LocationCatalogKey: {Enabled: boolPtr(false), DatabaseType: dbsource.TypeBIN},
+				"seed": {
+					Path:                dbFilePath,
+					DatabaseType:        dbsource.TypeBIN,
+					FieldsPreconfigured: dbwrappers.PresetIP2LocationLite,
+				},
+			},
+			DisallowedStatusCode: http.StatusForbidden,
+			IPHeaders:            []string{"x-real-ip"},
+			IPHeaderStrategy:     IPHeaderStrategyCheckAll,
+		}, pluginName)
+		if err != nil {
+			t.Errorf("New: %v", err)
+		}
+	})
+
+	var sawOpened bool
+	for _, line := range strings.Split(output, "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		var object map[string]any
+		if err := json.Unmarshal([]byte(line), &object); err != nil {
+			t.Errorf("line is not JSON: %v (%s)", err, line)
+			continue
+		}
+		if object["msg"] == "BIN opened" {
+			sawOpened = true
+			if object["owner_plugin"] != pluginName {
+				t.Errorf("owner_plugin: got %v want %s", object["owner_plugin"], pluginName)
+			}
+		}
+	}
+	if !sawOpened {
+		t.Errorf("expected a \"BIN opened\" line, got: %s", output)
+	}
+}

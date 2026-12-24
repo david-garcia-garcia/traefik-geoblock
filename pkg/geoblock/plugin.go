@@ -101,7 +101,7 @@ func PluginLogger(name string, cfg *Config) *slog.Logger {
 	if override := testPluginLoggerOverride(); override != nil {
 		return override
 	}
-	bootstrap := logging.NewBootstrap(name, cfg.LogLevel)
+	bootstrap := logging.NewBootstrap(name, cfg.LogLevel, cfg.LogFormat)
 	return logging.New(name, cfg.LogLevel, cfg.LogFormat, bootstrap)
 }
 
@@ -285,6 +285,7 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 			MinAge:          dbwrappers.DefaultBINMinAge,
 			OwnerPlugin:     ownerName,
 			OwnerLevel:      cfg.LogLevel,
+			OwnerFormat:     cfg.LogFormat,
 		}, logger)
 		if err != nil {
 			return nil, err
