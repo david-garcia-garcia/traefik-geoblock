@@ -24,7 +24,7 @@ The table is `github.com/david-garcia-garcia/traefik-middleware-utilities/reclai
 
 ## How to use
 
-- Production: import `github.com/david-garcia-garcia/traefik-middleware-utilities/reclaim`, then `reclaim.OpenTyped[*T](ctx, table, key, logger, create)` on a caller-owned table. Tests: `New(Config{Grace: short})` or `Reset` on that owner. `logger` is required. After a version bump, `go mod vendor` and re-apply `scripts/apply-oschwald-yaegi-patch.ps1`.
+- Production: import `github.com/david-garcia-garcia/traefik-middleware-utilities/reclaim`, then `reclaim.OpenTyped[*T](ctx, table, key, logger, create)` on a caller-owned table. Tests: `New(Config{Grace: short})` or `Reset` on that owner. `logger` is required. After a version bump, run `go mod vendor`.
 - Watch stable `msg` + `key`. All five (`reclaim_put`, `reclaim_bind`, `reclaim_orphan`, `reclaim_reclaim`, `reclaim_dispose`) are debug. Put/bind/reclaim use that `Open`’s logger; orphan/dispose use the last `Open` on the key. A middleware `logLevel` of info hides them.
 - `ctx` is the host teardown context (Traefik `New` ctx), not `req.Context()`, not `context.Background()`.
 - Return the `Hooks` from `create`, built on the value it just created. Sleep idle work (tickers) while parked; Wake it on reclaim; Close disposes.
