@@ -1288,6 +1288,9 @@ func TestNew_JSONLogFormatReachesBINLogger(t *testing.T) {
 	dbwrappers.Reset()
 	t.Cleanup(dbwrappers.Reset)
 
+	// Background updates from earlier tests may still write text lines to stdout, so only
+	// lines naming this middleware are checked.
+	const owner = "json-log-format@test"
 	output := capturePluginStdout(t, func() {
 		_, err := newRoute(holdCtx(t), &noopHandler{}, &Config{
 			Mode:      ModeEnrich,
@@ -1304,7 +1307,7 @@ func TestNew_JSONLogFormatReachesBINLogger(t *testing.T) {
 			DisallowedStatusCode: http.StatusForbidden,
 			IPHeaders:            []string{"x-real-ip"},
 			IPHeaderStrategy:     IPHeaderStrategyCheckAll,
-		}, pluginName)
+		}, owner)
 		if err != nil {
 			t.Errorf("New: %v", err)
 		}
@@ -1312,7 +1315,7 @@ func TestNew_JSONLogFormatReachesBINLogger(t *testing.T) {
 
 	var sawOpened bool
 	for _, line := range strings.Split(output, "\n") {
-		if strings.TrimSpace(line) == "" {
+		if !strings.Contains(line, owner) {
 			continue
 		}
 		var object map[string]any
@@ -1322,8 +1325,8 @@ func TestNew_JSONLogFormatReachesBINLogger(t *testing.T) {
 		}
 		if object["msg"] == "BIN opened" {
 			sawOpened = true
-			if object["owner_plugin"] != pluginName {
-				t.Errorf("owner_plugin: got %v want %s", object["owner_plugin"], pluginName)
+			if object["owner_plugin"] != owner {
+				t.Errorf("owner_plugin: got %v want %s", object["owner_plugin"], owner)
 			}
 		}
 	}
