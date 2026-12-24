@@ -40,6 +40,8 @@ type BINConfig struct {
 	OwnerPlugin string `json:"-"`
 	// OwnerLevel is the log level for that owner logger. Omitted from the share hash.
 	OwnerLevel string `json:"-"`
+	// OwnerFormat is the log format for that owner logger. Omitted from the share hash.
+	OwnerFormat string `json:"-"`
 }
 
 // BIN is one open IP2Location BIN (file handle) for the shared lifecycle, with
@@ -73,7 +75,7 @@ func OpenBIN(ctx context.Context, cfg BINConfig, logger *slog.Logger) (*BIN, err
 	key := binKey(cfg)
 	wrap := logger
 	if cfg.OwnerPlugin != "" {
-		wrap = logging.NewOwner(cfg.OwnerPlugin, cfg.OwnerLevel)
+		wrap = logging.NewOwner(cfg.OwnerPlugin, cfg.OwnerLevel, cfg.OwnerFormat)
 	}
 	return reclaim.OpenTyped[*BIN](ctx, currentTable(), key, logger, func() (any, reclaim.Hooks, error) {
 		created, err := newBIN(cfg, wrap)

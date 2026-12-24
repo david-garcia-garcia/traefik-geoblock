@@ -150,7 +150,7 @@ func TestStdoutWriter_Write(t *testing.T) {
 
 func TestNewBootstrap(t *testing.T) {
 	pluginName := testPluginName
-	logger := NewBootstrap(pluginName, "debug")
+	logger := NewBootstrap(pluginName, "debug", "text")
 
 	if logger == nil {
 		t.Fatal("expected logger to not be nil")
@@ -184,7 +184,7 @@ func TestNewBootstrap(t *testing.T) {
 }
 
 func TestNewOwner(t *testing.T) {
-	logger := NewOwner("traefik-geoblock@kubernetescrd", "info")
+	logger := NewOwner("traefik-geoblock@kubernetescrd", "info", "text")
 	if logger == nil {
 		t.Fatal("expected logger")
 	}
@@ -192,7 +192,7 @@ func TestNewOwner(t *testing.T) {
 
 func TestNew_LogLevels(t *testing.T) {
 	pluginName := testPluginName
-	bootstrapLogger := NewBootstrap(pluginName, "info")
+	bootstrapLogger := NewBootstrap(pluginName, "info", "text")
 
 	tests := []struct {
 		name          string
@@ -224,7 +224,7 @@ func TestNew_LogLevels(t *testing.T) {
 
 func TestNew_LogFormats(t *testing.T) {
 	pluginName := testPluginName
-	bootstrapLogger := NewBootstrap(pluginName, "info")
+	bootstrapLogger := NewBootstrap(pluginName, "info", "text")
 
 	tests := []struct {
 		name   string
@@ -253,7 +253,7 @@ func TestNew_LogFormats(t *testing.T) {
 
 func TestNew_Integration(t *testing.T) {
 	pluginName := "integration-test-plugin"
-	bootstrapLogger := NewBootstrap(pluginName, "info")
+	bootstrapLogger := NewBootstrap(pluginName, "info", "text")
 
 	var buf bytes.Buffer
 	oldStdout := os.Stdout
@@ -296,7 +296,7 @@ func TestNew_Integration(t *testing.T) {
 
 func TestNew_TraceLevel(t *testing.T) {
 	pluginName := "trace-test-plugin"
-	bootstrapLogger := NewBootstrap(pluginName, "info")
+	bootstrapLogger := NewBootstrap(pluginName, "info", "text")
 
 	t.Run("debug does not emit trace", func(t *testing.T) {
 		var buf bytes.Buffer
@@ -346,7 +346,7 @@ func TestNew_TraceLevel(t *testing.T) {
 
 func TestNew_WithAttributes(t *testing.T) {
 	pluginName := "attr-test-plugin"
-	bootstrapLogger := NewBootstrap(pluginName, "info")
+	bootstrapLogger := NewBootstrap(pluginName, "info", "text")
 
 	var buf bytes.Buffer
 	oldStdout := os.Stdout
@@ -380,11 +380,11 @@ func TestNew_WithAttributes(t *testing.T) {
 }
 
 func TestStdoutLineShapes_CrowdSecSafe(t *testing.T) {
-	bootstrap := NewBootstrap("GeoBlock", "info")
+	bootstrap := NewBootstrap("GeoBlock", "info", "text")
 
 	t.Run("NewBootstrap text", func(t *testing.T) {
 		output := captureStdout(t, func() {
-			NewBootstrap("GeoBlock", "info").Info("allow local IPs: true")
+			NewBootstrap("GeoBlock", "info", "text").Info("allow local IPs: true")
 		})
 		assertNoFiledPrefix(t, output)
 		assertTextNotJSONObject(t, output)
@@ -392,10 +392,26 @@ func TestStdoutLineShapes_CrowdSecSafe(t *testing.T) {
 
 	t.Run("NewOwner text", func(t *testing.T) {
 		output := captureStdout(t, func() {
-			NewOwner("traefik-geoblock@crd", "info").Info("wrapper ready")
+			NewOwner("traefik-geoblock@crd", "info", "text").Info("wrapper ready")
 		})
 		assertNoFiledPrefix(t, output)
 		assertTextNotJSONObject(t, output)
+	})
+
+	t.Run("NewBootstrap json", func(t *testing.T) {
+		output := captureStdout(t, func() {
+			NewBootstrap("GeoBlock", "info", "json").Info("allow local IPs: true")
+		})
+		assertNoFiledPrefix(t, output)
+		assertJSONObjectLines(t, output)
+	})
+
+	t.Run("NewOwner json", func(t *testing.T) {
+		output := captureStdout(t, func() {
+			NewOwner("traefik-geoblock@crd", "info", "json").Info("wrapper ready")
+		})
+		assertNoFiledPrefix(t, output)
+		assertJSONObjectLines(t, output)
 	})
 
 	t.Run("New text", func(t *testing.T) {
@@ -425,7 +441,7 @@ func TestStdoutLineShapes_CrowdSecSafe(t *testing.T) {
 
 func TestNew_JSONFormat(t *testing.T) {
 	pluginName := "json-test-plugin"
-	bootstrapLogger := NewBootstrap(pluginName, "info")
+	bootstrapLogger := NewBootstrap(pluginName, "info", "text")
 
 	var buf bytes.Buffer
 	oldStdout := os.Stdout
@@ -481,13 +497,13 @@ func BenchmarkStdoutWriter_Write(b *testing.B) {
 func BenchmarkNewBootstrap(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		logger := NewBootstrap(fmt.Sprintf("plugin-%d", i), "info")
+		logger := NewBootstrap(fmt.Sprintf("plugin-%d", i), "info", "text")
 		_ = logger
 	}
 }
 
 func BenchmarkNew(b *testing.B) {
-	bootstrapLogger := NewBootstrap("benchmark-plugin", "info")
+	bootstrapLogger := NewBootstrap("benchmark-plugin", "info", "text")
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

@@ -3,7 +3,6 @@ package logging
 import (
 	"context"
 	"fmt"
-	"io"
 	"log/slog"
 	"os"
 	"strings"
@@ -67,18 +66,28 @@ func handlerOptions(level slog.Level) *slog.HandlerOptions {
 	}
 }
 
-// NewBootstrap creates a text slog logger for plugin setup.
-func NewBootstrap(name string, level string) *slog.Logger {
+// newHandler creates a stdout handler: JSON when format is "json" (any case), otherwise text.
+// It also returns the format in use.
+func newHandler(level slog.Level, format string) (slog.Handler, string) {
+	writer := &StdoutWriter{}
+	if strings.ToLower(format) == "json" {
+		return slog.NewJSONHandler(writer, handlerOptions(level)), "json"
+	}
+	return slog.NewTextHandler(writer, handlerOptions(level)), "text"
+}
+
+// NewBootstrap creates a slog logger for plugin setup from level and format.
+func NewBootstrap(name, level, format string) *slog.Logger {
 	logLevel, _ := parseLevel(level)
-	handler := slog.NewTextHandler(&StdoutWriter{}, handlerOptions(logLevel))
+	handler, _ := newHandler(logLevel, format)
 	return slog.New(handler).With("plugin", name)
 }
 
-// NewOwner creates a text slog logger for a shared BIN wrapper.
+// NewOwner creates a slog logger for a shared BIN wrapper from level and format.
 // owner_plugin is the middleware that created the singleton; plugin is not set.
-func NewOwner(name string, level string) *slog.Logger {
+func NewOwner(name, level, format string) *slog.Logger {
 	logLevel, _ := parseLevel(level)
-	handler := slog.NewTextHandler(&StdoutWriter{}, handlerOptions(logLevel))
+	handler, _ := newHandler(logLevel, format)
 	logger := slog.New(handler)
 	if name == "" {
 		return logger
@@ -93,19 +102,10 @@ func New(name, level, format string, bootstrap *slog.Logger) *slog.Logger {
 		bootstrap.Warn("Unknown log level", "level", level)
 	}
 
-	var writer io.Writer = &StdoutWriter{}
-
-	var handler slog.Handler
-	format = strings.ToLower(format)
-	if format == "json" {
-		handler = slog.NewJSONHandler(writer, handlerOptions(logLevel))
-	} else {
-		handler = slog.NewTextHandler(writer, handlerOptions(logLevel))
-		format = "text"
-	}
+	handler, usedFormat := newHandler(logLevel, format)
 
 	if logLevel <= slog.LevelDebug {
-		bootstrap.Debug(fmt.Sprintf("Logging to stdout with %s format at %s level", format, logLevel))
+		bootstrap.Debug(fmt.Sprintf("Logging to stdout with %s format at %s level", usedFormat, logLevel))
 	}
 	return slog.New(handler).With("plugin", name)
 }
