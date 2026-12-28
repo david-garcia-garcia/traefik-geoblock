@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -21,13 +22,22 @@ const staleVersionAge = 60 * 24 * time.Hour
 // readers: a vendor lookup is short and 10s is more than enough.
 const readGrace = 10 * time.Second
 
+// releaseDelay is how long after closing a loaded database its memory goes back to the system.
+const releaseDelay = time.Second
+
 // disposeAfterGrace closes the handle a swap replaced and then releases the file that
 // handle was reading, once the lookups holding it have had that read grace to finish.
-func disposeAfterGrace(closeReplaced func(), retire func()) {
+// loaded is true when that handle held the whole database in the process.
+func disposeAfterGrace(closeReplaced func(), retire func(), loaded bool) {
 	go func() {
 		time.Sleep(readGrace)
 		closeReplaced()
 		retire()
+		if loaded {
+			// Go keeps freed memory for minutes, so ask for it back. It runs a moment later,
+			// when this goroutine no longer holds the replaced database.
+			time.AfterFunc(releaseDelay, debug.FreeOSMemory)
+		}
 	}()
 }
 

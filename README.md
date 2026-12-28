@@ -351,7 +351,7 @@ databaseSources:
 | `direct` | The disk, on every lookup | Almost none | Memory matters more than latency |
 
 - With `cached`, the first lookups after startup or a hot swap read from disk, until the cache holds the pages they need.
-- With `memory`, a hot swap holds the old and the new database for about 10 seconds. Yaegi v2 also limits each plugin to 1 GiB of memory in Traefik. A database that does not fit is opened as `cached`, with a warning.
+- With `memory`, a hot swap holds the old and the new database for about 10 seconds, then returns the memory of the old one to the system. Yaegi v2 also limits each plugin to 1 GiB of memory in Traefik. A database that does not fit is opened as `cached`, with a warning.
 - `direct` needs Linux and a filesystem with `O_DIRECT`. Otherwise the database is opened as `cached`, with a warning.
 - An `mmdb` source only supports `memory`, which is also its default: its decoder needs the whole file in memory. Other values are an error.
 - Set the same value on every middleware that uses the same source. Different values open it more than once.

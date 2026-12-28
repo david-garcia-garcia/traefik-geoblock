@@ -46,7 +46,7 @@ _Avoid_: treating a missing `defaultFile` with no URL as optional
 - Sleep/Close on a URL-backed wrapper may wait out an in-flight GET (up to `dbutils.HTTPGetTimeout`, 30m). Reclaim parks that key only; other keys stay usable.
 - Ignore a late update with a closed flag set before Stop and a re-check before publish. Do not add a mutex around BIN `LookupRecord` for that ignore.
 - Neither format locks the published handle on the request path. Copy it once, then `Get_all` (BIN) or `Lookup` (MMDB) on that local. Path, Version, and SourcePath may be stale during hot-swap — accepted. After Close, a lookup fails on the `closed` atomic flag before it touches the pointer. BIN must not set `w.db` to nil (nil `Get_all` panics on `d.metaok`); MMDB may leave its pointer because a closed vendor reader fails its own lookups cleanly.
-- A hot-swap Closes the handle it replaced only after `readGrace` (10s), through `disposeAfterGrace` in `lifecycle.go`, which also retires the file that handle was reading. Both formats go through it. Reclaim Close Closes the live handle.
+- A hot-swap Closes the handle it replaced only after `readGrace` (10s), through `disposeAfterGrace` in `lifecycle.go`, which also retires the file that handle was reading. Both formats go through it. For a database loaded in memory it then calls `debug.FreeOSMemory`, because Go would keep that memory for minutes. Reclaim Close Closes the live handle.
 
 ## Pattern snippet
 

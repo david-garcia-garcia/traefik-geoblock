@@ -150,7 +150,7 @@ func (w *BIN) publishFile(path, sourcePath string, retire func()) (*dbutils.DBVe
 		retire()
 		return version, true, nil
 	}
-	disposeAfterGrace(func() { old.Close() }, retire)
+	disposeAfterGrace(func() { old.Close() }, retire, !w.life.servesFromFile)
 	return version, true, nil
 }
 
