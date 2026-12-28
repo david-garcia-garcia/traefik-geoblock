@@ -36,8 +36,6 @@ type BINConfig struct {
 	AllowMissing    bool
 	DefaultFileName string
 	MinAge          time.Duration
-	// AccessMode is where lookups read from: AccessCached (also when empty) or AccessDirect.
-	AccessMode string
 	// OwnerPlugin is the creating middleware name on BIN log lines. Omitted from the share hash.
 	OwnerPlugin string `json:"-"`
 	// OwnerLevel is the log level for that owner logger. Omitted from the share hash.
@@ -130,7 +128,7 @@ func binSourceCfg(cfg BINConfig) dbsource.Config {
 // lock. The handle it replaces is closed after a read grace; only then may the file
 // that handle was reading be removed.
 func (w *BIN) publishFile(path, sourcePath string, retire func()) (*dbutils.DBVersion, bool, error) {
-	db, err := w.openDB(path)
+	db, err := ip2loc.OpenDB(path)
 	if err != nil {
 		return nil, false, fmt.Errorf("failed to open database %s: %w", path, err)
 	}
@@ -151,21 +149,6 @@ func (w *BIN) publishFile(path, sourcePath string, retire func()) (*dbutils.DBVe
 	}
 	disposeAfterGrace(func() { old.Close() }, retire)
 	return version, true, nil
-}
-
-// openDB opens path in the configured access mode. Where direct I/O is refused it falls
-// back to cached with a warning, so the database still opens.
-func (w *BIN) openDB(path string) (*ip2loc.DB, error) {
-	reader, err := openBINReader(path, w.cfg.AccessMode)
-	if err != nil && w.cfg.AccessMode == AccessDirect {
-		w.life.logger.Warn("database access mode not usable, using cached",
-			"mode", w.cfg.AccessMode, "path", path, "error", err)
-		reader, err = openBINReader(path, AccessCached)
-	}
-	if err != nil {
-		return nil, err
-	}
-	return ip2loc.OpenDBWithReader(reader)
 }
 
 // swapHandle stores the published vendor handle and its siblings, then returns the previous handle.

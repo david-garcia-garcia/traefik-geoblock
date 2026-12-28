@@ -126,9 +126,6 @@ type DatabaseSource struct {
 	Path         string            `json:"path,omitempty" mapstructure:"path"`
 	DefaultFile  string            `json:"defaultFile,omitempty" mapstructure:"defaultFile"`
 	Enabled      *bool             `json:"enabled,omitempty" mapstructure:"enabled"`
-	// AccessMode is where lookups read a bin source from: cached or direct. Empty is cached.
-	// An mmdb source is always loaded into memory and rejects it.
-	AccessMode string `json:"accessMode,omitempty" mapstructure:"accessMode"`
 	// Fields maps on-disk path → Record key string, or {key, type}. Do not set with FieldsPreconfigured.
 	Fields map[string]any `json:"fields,omitempty" mapstructure:"fields"`
 	// bound is the resolved FieldMap after Prepare.
@@ -432,14 +429,6 @@ func validateDatabaseSources(cfg *Config) error {
 		fields, err := resolveSourceFields(entry, databaseType)
 		if err != nil {
 			return fmt.Errorf("databaseSources.%s: %w", key, err)
-		}
-		if databaseType == dbsource.TypeBIN {
-			entry.AccessMode, err = dbwrappers.NormalizeAccessMode(entry.AccessMode)
-			if err != nil {
-				return fmt.Errorf("databaseSources.%s: %w", key, err)
-			}
-		} else if strings.TrimSpace(entry.AccessMode) != "" {
-			return fmt.Errorf("databaseSources.%s: accessMode is only valid with databaseType %s", key, dbsource.TypeBIN)
 		}
 		// Expand the preset into Fields. Clear the name so a later Prepare is not both-set.
 		entry.DatabaseType = databaseType
