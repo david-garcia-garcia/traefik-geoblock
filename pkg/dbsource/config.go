@@ -6,8 +6,6 @@ import (
 	"path"
 	"strings"
 	"time"
-
-	"github.com/david-garcia-garcia/traefik-geoblock/pkg/fileutils"
 )
 
 const (
@@ -35,8 +33,6 @@ type Config struct {
 	MinAge          time.Duration
 	Path            string
 	DefaultFileName string
-	// Copy is how whole-file copies of this source use the page cache.
-	Copy fileutils.CopyOptions
 }
 
 // Ext is the on-disk suffix after unpack.

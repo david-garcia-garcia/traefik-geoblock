@@ -67,14 +67,21 @@ When initialize would copy a dated catalog BIN and a bundled `defaultFile` exist
 - **WHEN** a BIN hot-swaps to a new file
 - **THEN** `BIN hot-swapped` includes `size_bytes` equal to that new opened file’s size
 
-### Requirement: Database copies can skip the page cache
-`databaseCopyDirectRead` and `databaseCopyDirectWrite` SHALL default to false, and a copy with both false SHALL behave as before. When one is true, the temp copy and the stored download SHALL bypass the page cache on that side where the platform and filesystem allow it, and SHALL otherwise fall back to a buffered copy without failing. The temp copy SHALL then log one `BIN copied` line whose `direct_read` and `direct_write` are the sides really used. Lookups SHALL keep using the page cache.
+### Requirement: Copies stay out of the page cache
+Storing a downloaded dated file and writing the temp copy SHALL bypass the page cache on both sides where the platform and filesystem allow it, and SHALL otherwise fall back to a buffered copy without failing.
 
-#### Scenario: Direct copy is identical
-- **WHEN** a dated BIN is copied with either setting true
+#### Scenario: Copy is identical
+- **WHEN** a dated BIN is copied
 - **THEN** the temp copy has the same bytes as the dated file
 
-#### Scenario: Unsupported filesystem falls back
-- **WHEN** a setting is true and the filesystem refuses direct I/O
-- **THEN** the BIN still opens from a complete temp copy
-- **AND** the `BIN copied` line reports that side as false
+### Requirement: Access mode selects where BIN lookups read from
+`databaseAccessMode` SHALL accept `cached`, `memory`, and `direct`, case-insensitively. Empty SHALL be `cached`, and any other value SHALL fail plugin creation. `cached` SHALL read the file through the page cache. `memory` SHALL load the whole file and make no temp copy. `direct` SHALL read the disk on every lookup without caching. A mode that cannot be used SHALL warn and open the database as `cached`.
+
+#### Scenario: Memory opens the dated file without a temp copy
+- **WHEN** a dated BIN is opened with `memory`
+- **THEN** `BIN opened` has `path` equal to the dated file
+
+#### Scenario: Direct I/O is refused
+- **WHEN** the mode is `direct` and the filesystem refuses direct I/O
+- **THEN** a warning is logged
+- **AND** lookups succeed as `cached`

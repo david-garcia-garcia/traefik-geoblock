@@ -8,114 +8,137 @@ import (
 const (
 	// directBufferSize is one direct transfer. Go page-aligns an allocation this large,
 	// and the kernel needs an aligned buffer. If that ever stops being true the kernel
-	// answers EINVAL and the copy falls back to the page cache.
+	// answers EINVAL and the caller falls back to the page cache.
 	directBufferSize = 1 << 20
-	// directBlockSize is the length and offset alignment of a direct transfer. It covers
-	// devices with 512-byte and 4 KiB logical blocks.
-	directBlockSize = 4096
+	// DirectBlockSize is the length, offset, and buffer alignment of a direct transfer.
+	// It covers devices with 512-byte and 4 KiB logical blocks.
+	DirectBlockSize = 4096
 )
 
-// CopyOptions selects which sides of a copy skip the kernel page cache (O_DIRECT).
-// posix_fadvise would drop the pages afterwards, but Yaegi v2 refuses that system call
-// even with useUnsafe. The zero value is a plain buffered copy.
-type CopyOptions struct {
-	// DirectRead reads the source without leaving its pages cached.
-	DirectRead bool
-	// DirectWrite writes the destination without leaving its pages cached.
-	DirectWrite bool
+// OpenDirect opens path read-only with O_DIRECT, so reads skip the kernel page cache.
+// It fails where the platform or filesystem has no such flag. posix_fadvise is not an
+// alternative: Yaegi v2 refuses that system call even with useUnsafe.
+func OpenDirect(path string) (*os.File, error) {
+	return openDirectFile(path, os.O_RDONLY)
 }
 
-// Enabled reports whether any side asks to skip the page cache.
-func (o CopyOptions) Enabled() bool {
-	return o.DirectRead || o.DirectWrite
-}
-
-// CopyWith is Copy with a choice of page-cache use. Direct transfers are best effort: a
-// side the platform or filesystem refuses goes through the page cache instead. It
-// returns the options that were really used, so a caller can log a fallback.
-func (fu *FileUtils) CopyWith(src, dst string, overwrite bool, options CopyOptions) (CopyOptions, error) {
-	if !options.Enabled() || openDirect == 0 {
-		return CopyOptions{}, fu.Copy(src, dst, overwrite)
+func openDirectFile(path string, flag int) (*os.File, error) {
+	if openDirect == 0 {
+		return nil, fmt.Errorf("direct I/O is not available on this platform")
 	}
+	return os.OpenFile(path, flag|openDirect, 0644)
+}
+
+// CopyUncached is Copy without leaving either file in the page cache. It is best effort:
+// when the platform or filesystem refuses, the copy is an ordinary one and direct is false.
+func (fu *FileUtils) CopyUncached(src, dst string, overwrite bool) (direct bool, err error) {
 	if !overwrite && fu.ExistsAndIsFile(dst) {
-		return CopyOptions{}, fmt.Errorf("destination file already exists: %s", dst)
+		return false, fmt.Errorf("destination file already exists: %s", dst)
 	}
-	used, err := copyDirect(src, dst, options)
-	if err == nil && used.Enabled() {
-		return used, nil
+	if copyDirect(src, dst) == nil {
+		return true, nil
 	}
 	// The direct attempt may have left a partial dst, so this one always overwrites.
-	return CopyOptions{}, fu.Copy(src, dst, true)
+	return false, fu.Copy(src, dst, true)
 }
 
-// copyDirect copies src over dst and syncs it. It returns the sides that were direct.
-func copyDirect(src, dst string, options CopyOptions) (CopyOptions, error) {
-	source, directRead, err := openMaybeDirect(src, os.O_RDONLY, options.DirectRead)
+// copyDirect copies src over dst with direct I/O on both sides and syncs it.
+func copyDirect(src, dst string) error {
+	source, err := OpenDirect(src)
 	if err != nil {
-		return CopyOptions{}, err
+		return err
 	}
 	defer source.Close()
 	info, err := source.Stat()
 	if err != nil {
-		return CopyOptions{}, err
+		return err
 	}
-	dest, directWrite, err := openMaybeDirect(dst, os.O_RDWR|os.O_CREATE|os.O_TRUNC, options.DirectWrite)
+	dest, err := openDirectFile(dst, os.O_RDWR|os.O_CREATE|os.O_TRUNC)
 	if err != nil {
-		return CopyOptions{}, err
+		return err
 	}
 	defer dest.Close()
 
-	if err := copyBlocks(dest, source, info.Size()); err != nil {
-		return CopyOptions{}, err
-	}
-	if err := dest.Sync(); err != nil {
-		return CopyOptions{}, err
-	}
-	return CopyOptions{DirectRead: directRead, DirectWrite: directWrite}, nil
-}
-
-// openMaybeDirect opens path with O_DIRECT when direct is set, or buffered when the
-// filesystem refuses that flag. The bool reports whether the handle is direct.
-func openMaybeDirect(path string, flag int, direct bool) (*os.File, bool, error) {
-	if direct {
-		if f, err := os.OpenFile(path, flag|openDirect, 0644); err == nil {
-			return f, true, nil
-		}
-	}
-	f, err := os.OpenFile(path, flag, 0644)
-	return f, false, err
-}
-
-// copyBlocks moves size bytes in aligned blocks. The last write is padded to a whole
-// block and the padding is truncated away.
-func copyBlocks(dest, source *os.File, size int64) error {
 	buf := make([]byte, directBufferSize)
-	for done := int64(0); done < size; {
-		want := size - done
-		if want > directBufferSize {
-			want = directBufferSize
-		}
-		// One Read, not io.ReadFull: a retry would start at an unaligned offset.
-		n, err := source.Read(buf)
+	for done := int64(0); done < info.Size(); {
+		n, err := readBlock(source, buf, info.Size()-done)
 		if err != nil {
 			return err
 		}
-		if int64(n) < want {
-			return fmt.Errorf("short read of %d bytes at offset %d", n, done)
-		}
-		padded := (int(want) + directBlockSize - 1) / directBlockSize * directBlockSize
-		for i := int(want); i < padded; i++ {
+		// The last write is padded to a whole block; Truncate removes the padding.
+		padded := alignUp(n)
+		for i := n; i < padded; i++ {
 			buf[i] = 0
 		}
 		if _, err := dest.Write(buf[:padded]); err != nil {
 			return err
 		}
-		done += want
+		done += int64(n)
 	}
-	return dest.Truncate(size)
+	if err := dest.Truncate(info.Size()); err != nil {
+		return err
+	}
+	return dest.Sync()
 }
 
-// CopyWith copies src to dst using Default.
-func CopyWith(src, dst string, overwrite bool, options CopyOptions) (CopyOptions, error) {
-	return Default.CopyWith(src, dst, overwrite, options)
+// ReadFileUncached is os.ReadFile without leaving the file in the page cache, or plain
+// os.ReadFile when direct I/O is refused.
+func ReadFileUncached(path string) ([]byte, error) {
+	if content, err := readDirect(path); err == nil {
+		return content, nil
+	}
+	return os.ReadFile(path)
+}
+
+func readDirect(path string) ([]byte, error) {
+	source, err := OpenDirect(path)
+	if err != nil {
+		return nil, err
+	}
+	defer source.Close()
+	info, err := source.Stat()
+	if err != nil {
+		return nil, err
+	}
+	size := int(info.Size())
+	content := make([]byte, alignUp(size))
+	for done := 0; done < size; {
+		end := done + directBufferSize
+		if end > len(content) {
+			end = len(content)
+		}
+		n, err := readBlock(source, content[done:end], int64(size-done))
+		if err != nil {
+			return nil, err
+		}
+		done += n
+	}
+	return content[:size], nil
+}
+
+// readBlock fills buf, or reads the remaining bytes when fewer are left. It is one Read,
+// not io.ReadFull: a retry would start at an unaligned offset.
+func readBlock(source *os.File, buf []byte, remaining int64) (int, error) {
+	want := len(buf)
+	if remaining < int64(want) {
+		want = int(remaining)
+	}
+	n, err := source.Read(buf)
+	if err != nil {
+		return 0, err
+	}
+	if n < want {
+		return 0, fmt.Errorf("short read: %d of %d bytes", n, want)
+	}
+	return want, nil
+}
+
+// alignUp rounds n up to a whole direct block.
+func alignUp(n int) int {
+	return (n + DirectBlockSize - 1) / DirectBlockSize * DirectBlockSize
+}
+
+// CopyUncached copies src to dst using Default.
+func CopyUncached(src, dst string, overwrite bool) (bool, error) {
+	return Default.CopyUncached(src, dst, overwrite)
 }

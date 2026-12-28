@@ -96,7 +96,8 @@ func Update(cfg Config, logger *slog.Logger) (string, error) {
 			"key", cfg.Key, "path", finalPath)
 		return finalPath, nil
 	}
-	if _, err := fileutils.CopyWith(tmpPath, finalPath, false, cfg.Copy); err != nil {
+	// Lookups never read this file (a BIN is served from a temp copy), so do not cache it.
+	if _, err := fileutils.CopyUncached(tmpPath, finalPath, false); err != nil {
 		return "", fmt.Errorf("failed to copy download to %s: %w", finalPath, err)
 	}
 	// Debug only: the wrapper that opens this file logs the download as reason=download.
