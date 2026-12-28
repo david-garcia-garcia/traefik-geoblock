@@ -31,7 +31,7 @@ func NormalizeAccessMode(mode string) (string, error) {
 	case AccessCached, AccessMemory, AccessDirect:
 		return m, nil
 	default:
-		return "", fmt.Errorf("invalid databaseAccessMode %q, must be one of: %s, %s, %s",
+		return "", fmt.Errorf("invalid accessMode %q, must be one of: %s, %s, %s",
 			mode, AccessCached, AccessMemory, AccessDirect)
 	}
 }

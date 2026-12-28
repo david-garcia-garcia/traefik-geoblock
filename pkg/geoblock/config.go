@@ -72,8 +72,6 @@ type Config struct {
 	DatabaseSources map[string]DatabaseSource `json:"databaseSources,omitempty" mapstructure:"databaseSources"`
 	// DatabaseAutoUpdateDir is the shared dir for dated files. Empty with an enabled URL uses a temp dir.
 	DatabaseAutoUpdateDir string `json:"databaseAutoUpdateDir,omitempty" mapstructure:"databaseAutoUpdateDir"`
-	// DatabaseAccessMode is where BIN lookups read from: cached, memory, or direct. Empty is cached.
-	DatabaseAccessMode string `json:"databaseAccessMode,omitempty" mapstructure:"databaseAccessMode"`
 
 	// Country-based rules (ISO 3166-1 alpha-2 format)
 	AllowedCountries []string // Whitelist of countries to allow
@@ -128,6 +126,9 @@ type DatabaseSource struct {
 	Path         string            `json:"path,omitempty" mapstructure:"path"`
 	DefaultFile  string            `json:"defaultFile,omitempty" mapstructure:"defaultFile"`
 	Enabled      *bool             `json:"enabled,omitempty" mapstructure:"enabled"`
+	// AccessMode is where lookups read this source from: cached, memory, or direct.
+	// Empty is cached for bin. An mmdb source only supports memory, also when empty.
+	AccessMode string `json:"accessMode,omitempty" mapstructure:"accessMode"`
 	// Fields maps on-disk path → Record key string, or {key, type}. Do not set with FieldsPreconfigured.
 	Fields map[string]any `json:"fields,omitempty" mapstructure:"fields"`
 	// bound is the resolved FieldMap after Prepare.
@@ -213,11 +214,6 @@ func Prepare(cfg *Config, name string) error {
 	}
 
 	if ModeLooksUp(cfg.Mode) {
-		accessMode, err := dbwrappers.NormalizeAccessMode(cfg.DatabaseAccessMode)
-		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
-		}
-		cfg.DatabaseAccessMode = accessMode
 		insertReservedCatalog(cfg)
 		if err := validateDatabaseSources(cfg); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
@@ -437,6 +433,10 @@ func validateDatabaseSources(cfg *Config) error {
 		if err != nil {
 			return fmt.Errorf("databaseSources.%s: %w", key, err)
 		}
+		entry.AccessMode, err = resolveAccessMode(entry.AccessMode, databaseType)
+		if err != nil {
+			return fmt.Errorf("databaseSources.%s: %w", key, err)
+		}
 		// Expand the preset into Fields. Clear the name so a later Prepare is not both-set.
 		entry.DatabaseType = databaseType
 		entry.bound = fields
@@ -445,6 +445,23 @@ func validateDatabaseSources(cfg *Config) error {
 		cfg.DatabaseSources[key] = entry
 	}
 	return nil
+}
+
+// resolveAccessMode normalizes accessMode for the format. The MMDB decoder works on the
+// whole file in memory, so that is the only mode it supports.
+func resolveAccessMode(accessMode, databaseType string) (string, error) {
+	if databaseType != dbsource.TypeMMDB {
+		return dbwrappers.NormalizeAccessMode(accessMode)
+	}
+	if strings.TrimSpace(accessMode) == "" {
+		return dbwrappers.AccessMemory, nil
+	}
+	mode, err := dbwrappers.NormalizeAccessMode(accessMode)
+	if err == nil && mode != dbwrappers.AccessMemory {
+		err = fmt.Errorf("accessMode %s is not supported with databaseType %s, only %s",
+			mode, dbsource.TypeMMDB, dbwrappers.AccessMemory)
+	}
+	return mode, err
 }
 
 // resolveSourceFields expands a preset or validates an operator map. Both set is an error.

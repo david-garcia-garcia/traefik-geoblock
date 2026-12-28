@@ -283,7 +283,7 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 			DefaultFileName: src.DefaultFileName,
 			AllowMissing:    catalogAllowsMissing(src),
 			MinAge:          dbwrappers.DefaultBINMinAge,
-			AccessMode:      cfg.DatabaseAccessMode,
+			AccessMode:      entry.AccessMode,
 			OwnerPlugin:     ownerName,
 			OwnerLevel:      cfg.LogLevel,
 			OwnerFormat:     cfg.LogFormat,
