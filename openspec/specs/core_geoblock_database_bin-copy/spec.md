@@ -66,3 +66,18 @@ When initialize would copy a dated catalog BIN and a bundled `defaultFile` exist
 #### Scenario: Hot-swap logs opened file size
 - **WHEN** a BIN hot-swaps to a new file
 - **THEN** `BIN hot-swapped` includes `size_bytes` equal to that new opened file’s size
+
+### Requirement: Copies stay out of the page cache
+Storing a downloaded dated file and writing the temp copy SHALL bypass the page cache on both sides where the platform and filesystem allow it, and SHALL otherwise fall back to a buffered copy without failing.
+
+#### Scenario: Copy is identical
+- **WHEN** a dated BIN is copied
+- **THEN** the temp copy has the same bytes as the dated file
+
+### Requirement: Access mode selects where BIN lookups read from
+`databaseSources.<name>.accessMode` on a `bin` source SHALL accept `cached` and `direct`, case-insensitively. Empty SHALL be `cached`, and any other value, or any value on an enabled `mmdb` source, SHALL fail plugin creation. `cached` SHALL read the file through the page cache. `direct` SHALL read the disk on every lookup without caching, and SHALL warn and open the database as `cached` where direct I/O is refused.
+
+#### Scenario: Direct I/O is refused
+- **WHEN** the mode is `direct` and the filesystem refuses direct I/O
+- **THEN** a warning is logged
+- **AND** lookups succeed as `cached`

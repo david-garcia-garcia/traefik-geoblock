@@ -331,6 +331,30 @@ databaseAutoUpdateDir: "/data/geoblock"
 #     - geoblock-db:/data/geoblock
 ```
 
+### Where BIN lookups read from
+
+`accessMode` on a `bin` source chooses how its lookups read the database:
+
+```yaml
+databaseSources:
+  paid:
+    databaseType: bin
+    accessMode: cached   # cached (default) | direct
+    # url, archive, fieldsPreconfigured, ...
+```
+
+| Value | Lookups read from | Memory | Use it when |
+| --- | --- | --- | --- |
+| `cached` (default) | The file, through the Linux page cache | Grows with the pages your traffic reads, up to the file size. Reclaimable. | Almost always |
+| `direct` | The disk, on every lookup | Almost none | Memory matters more than latency |
+
+- With `cached`, the first lookups after startup or a hot swap read from disk, until the cache holds the pages they need.
+- `direct` needs Linux and a filesystem with `O_DIRECT`. Otherwise the database is opened as `cached`, with a warning.
+- An `mmdb` source is always loaded into memory. Setting `accessMode` on it is an error.
+- Set the same value on every middleware that uses the same source. Different values open it more than once.
+
+Copying a database (a download, or the temp copy lookups read) does not leave it in the page cache.
+
 ### Network for auto-update
 
 For automatic updates, allow outbound HTTPS to the vendor you configured:
@@ -522,6 +546,7 @@ excludedPathsRegex: "^[^/]*/(health|ready|live)$"
 | `ignoreVerbs` / path regex / `bypassHeaders` | Skip blocking; enrichment still runs |
 | `banIfError` / `disallowedStatusCode` / `banHtmlFilePath` | Lookup failure, missing country header, or no client IP. Default `banIfError: true`. `false` is fail-open on lookup only: CIDR, private, country lists, and `defaultAllow` still apply. |
 | `databaseSources` / `databaseAutoUpdateDir` | Local files and optional download. An unreadable dated file falls back to the seed and warns. |
+| `databaseSources.<name>.accessMode` | Where lookups of a `bin` source read from: `cached` (default) \| `direct` |
 | `logLevel` / `logFormat` | Plugin logs on Traefik stdout (`logFormat` default `text`) |
 
 ---
