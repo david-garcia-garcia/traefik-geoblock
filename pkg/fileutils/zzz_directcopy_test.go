@@ -9,7 +9,7 @@ import (
 
 // TestUncached_ContentMatches copies and reads sizes around the block and buffer edges.
 func TestUncached_ContentMatches(t *testing.T) {
-	for _, size := range []int{0, 1, DirectBlockSize - 1, DirectBlockSize, DirectBlockSize + 1,
+	for _, size := range []int{0, 1, directBlockSize - 1, directBlockSize, directBlockSize + 1,
 		directBufferSize, directBufferSize + 1, 2*directBufferSize + 12345} {
 		want := make([]byte, size)
 		for i := range want {

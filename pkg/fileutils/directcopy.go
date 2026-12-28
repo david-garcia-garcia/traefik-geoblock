@@ -10,15 +10,15 @@ const (
 	// and the kernel needs an aligned buffer. If that ever stops being true the kernel
 	// answers EINVAL and the caller falls back to the page cache.
 	directBufferSize = 1 << 20
-	// DirectBlockSize is the length, offset, and buffer alignment of a direct transfer.
+	// directBlockSize is the length, offset, and buffer alignment of a direct transfer.
 	// It covers devices with 512-byte and 4 KiB logical blocks.
-	DirectBlockSize = 4096
+	directBlockSize = 4096
 )
 
-// OpenDirect opens path read-only with O_DIRECT, so reads skip the kernel page cache.
+// openDirectRead opens path read-only with O_DIRECT, so reads skip the kernel page cache.
 // It fails where the platform or filesystem has no such flag. posix_fadvise is not an
 // alternative: Yaegi v2 refuses that system call even with useUnsafe.
-func OpenDirect(path string) (*os.File, error) {
+func openDirectRead(path string) (*os.File, error) {
 	return openDirectFile(path, os.O_RDONLY)
 }
 
@@ -44,7 +44,7 @@ func (fu *FileUtils) CopyUncached(src, dst string, overwrite bool) (direct bool,
 
 // copyDirect copies src over dst with direct I/O on both sides and syncs it.
 func copyDirect(src, dst string) error {
-	source, err := OpenDirect(src)
+	source, err := openDirectRead(src)
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func ReadFileUncached(path string) ([]byte, error) {
 }
 
 func readDirect(path string) ([]byte, error) {
-	source, err := OpenDirect(path)
+	source, err := openDirectRead(path)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +135,7 @@ func readBlock(source *os.File, buf []byte, remaining int64) (int, error) {
 
 // alignUp rounds n up to a whole direct block.
 func alignUp(n int) int {
-	return (n + DirectBlockSize - 1) / DirectBlockSize * DirectBlockSize
+	return (n + directBlockSize - 1) / directBlockSize * directBlockSize
 }
 
 // CopyUncached copies src to dst using Default.
