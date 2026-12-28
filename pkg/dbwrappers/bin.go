@@ -36,7 +36,7 @@ type BINConfig struct {
 	AllowMissing    bool
 	DefaultFileName string
 	MinAge          time.Duration
-	// AccessMode is where lookups read from: AccessCached (also when empty), AccessMemory, or AccessDirect.
+	// AccessMode is where lookups read from: AccessCached (also when empty) or AccessDirect.
 	AccessMode string
 	// OwnerPlugin is the creating middleware name on BIN log lines. Omitted from the share hash.
 	OwnerPlugin string `json:"-"`
@@ -100,9 +100,8 @@ func newBIN(cfg BINConfig, logger *slog.Logger) (*BIN, error) {
 	w.life = &lifecycle{
 		format:  w,
 		subject: "BIN",
-		// The vendor handle keeps reading the file, so a dated catalog file is served from a
-		// copy, unless the whole file is loaded.
-		servesFromFile: cfg.AccessMode != AccessMemory,
+		// The vendor handle keeps reading the file, so a dated catalog file is served from a copy.
+		servesFromFile: true,
 		seedFirst:      true,
 		allowMissing:   cfg.AllowMissing,
 		source:         binSourceCfg(cfg),
@@ -150,15 +149,15 @@ func (w *BIN) publishFile(path, sourcePath string, retire func()) (*dbutils.DBVe
 		retire()
 		return version, true, nil
 	}
-	disposeAfterGrace(func() { old.Close() }, retire, !w.life.servesFromFile)
+	disposeAfterGrace(func() { old.Close() }, retire)
 	return version, true, nil
 }
 
-// openDB opens path in the configured access mode. A mode this file or platform cannot
-// use falls back to cached with a warning, so the database still opens.
+// openDB opens path in the configured access mode. Where direct I/O is refused it falls
+// back to cached with a warning, so the database still opens.
 func (w *BIN) openDB(path string) (*ip2loc.DB, error) {
 	reader, err := openBINReader(path, w.cfg.AccessMode)
-	if err != nil && w.cfg.AccessMode != AccessCached && w.cfg.AccessMode != "" {
+	if err != nil && w.cfg.AccessMode == AccessDirect {
 		w.life.logger.Warn("database access mode not usable, using cached",
 			"mode", w.cfg.AccessMode, "path", path, "error", err)
 		reader, err = openBINReader(path, AccessCached)

@@ -22,7 +22,7 @@ func TestBINReader_MatchesFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	size := int64(len(content))
-	for _, mode := range []string{AccessCached, AccessMemory, AccessDirect} {
+	for _, mode := range []string{AccessCached, AccessDirect} {
 		r, err := openBINReader(path, mode)
 		if err != nil {
 			if mode == AccessDirect {
@@ -59,7 +59,7 @@ func TestNewBIN_AccessModes(t *testing.T) {
 	if err := os.WriteFile(dated, content, 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []string{"", AccessCached, AccessMemory, AccessDirect} {
+	for _, mode := range []string{"", AccessCached, AccessDirect} {
 		w, err := newBIN(BINConfig{
 			Dir:        dir,
 			AccessMode: mode,
@@ -71,9 +71,8 @@ func TestNewBIN_AccessModes(t *testing.T) {
 		if rec := testBINRecord(t, w); rec.Country != "US" {
 			t.Errorf("%q: lookup %+v", mode, rec)
 		}
-		// Only memory needs no temp copy.
-		if inPlace := w.Path() == dated; inPlace != (mode == AccessMemory) {
-			t.Errorf("%q: path %q, dated %q", mode, w.Path(), dated)
+		if w.Path() == dated {
+			t.Errorf("%q: opened the dated file, want a temp copy", mode)
 		}
 		if err := w.life.hotSwap(dated, dbsource.TriggerPromote); err != nil {
 			t.Errorf("%q: hotSwap: %v", mode, err)
@@ -86,7 +85,7 @@ func TestNewBIN_AccessModes(t *testing.T) {
 }
 
 func TestNormalizeAccessMode(t *testing.T) {
-	for in, want := range map[string]string{"": AccessCached, " Memory ": AccessMemory, "DIRECT": AccessDirect, "cached": AccessCached} {
+	for in, want := range map[string]string{"": AccessCached, " Cached ": AccessCached, "DIRECT": AccessDirect, "cached": AccessCached} {
 		if got, err := NormalizeAccessMode(in); err != nil || got != want {
 			t.Errorf("%q: got %q, %v; want %q", in, got, err, want)
 		}

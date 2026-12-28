@@ -75,11 +75,7 @@ Storing a downloaded dated file and writing the temp copy SHALL bypass the page 
 - **THEN** the temp copy has the same bytes as the dated file
 
 ### Requirement: Access mode selects where BIN lookups read from
-`databaseSources.<name>.accessMode` on a `bin` source SHALL accept `cached`, `memory`, and `direct`, case-insensitively. Empty SHALL be `cached`, and any other value, or any value but `memory` on an enabled `mmdb` source, SHALL fail plugin creation. `cached` SHALL read the file through the page cache. `memory` SHALL load the whole file and make no temp copy. `direct` SHALL read the disk on every lookup without caching. A mode that cannot be used SHALL warn and open the database as `cached`.
-
-#### Scenario: Memory opens the dated file without a temp copy
-- **WHEN** a dated BIN is opened with `memory`
-- **THEN** `BIN opened` has `path` equal to the dated file
+`databaseSources.<name>.accessMode` on a `bin` source SHALL accept `cached` and `direct`, case-insensitively. Empty SHALL be `cached`, and any other value, or any value on an enabled `mmdb` source, SHALL fail plugin creation. `cached` SHALL read the file through the page cache. `direct` SHALL read the disk on every lookup without caching, and SHALL warn and open the database as `cached` where direct I/O is refused.
 
 #### Scenario: Direct I/O is refused
 - **WHEN** the mode is `direct` and the filesystem refuses direct I/O

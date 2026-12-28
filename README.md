@@ -333,30 +333,27 @@ databaseAutoUpdateDir: "/data/geoblock"
 
 ### Where BIN lookups read from
 
-`accessMode` on a source chooses how its lookups read the database:
+`accessMode` on a `bin` source chooses how its lookups read the database:
 
 ```yaml
 databaseSources:
   paid:
     databaseType: bin
-    accessMode: cached   # cached (default) | memory | direct
+    accessMode: cached   # cached (default) | direct
     # url, archive, fieldsPreconfigured, ...
 ```
 
-
 | Value | Lookups read from | Memory | Use it when |
 | --- | --- | --- | --- |
-| `cached` (default for `bin`) | The file, through the Linux page cache | Grows with the pages your traffic reads, up to the file size. Reclaimable. | Almost always |
-| `memory` | The whole file loaded into Traefik | Not reclaimable. Plan for more than twice the file size, because of the Go garbage collector. | The disk is slow and memory is plentiful |
+| `cached` (default) | The file, through the Linux page cache | Grows with the pages your traffic reads, up to the file size. Reclaimable. | Almost always |
 | `direct` | The disk, on every lookup | Almost none | Memory matters more than latency |
 
 - With `cached`, the first lookups after startup or a hot swap read from disk, until the cache holds the pages they need.
-- With `memory`, a hot swap holds the old and the new database for about 10 seconds, then returns the memory of the old one to the system. Yaegi v2 also limits each plugin to 1 GiB of memory in Traefik. A database that does not fit is opened as `cached`, with a warning.
 - `direct` needs Linux and a filesystem with `O_DIRECT`. Otherwise the database is opened as `cached`, with a warning.
-- An `mmdb` source only supports `memory`, which is also its default: its decoder needs the whole file in memory. Other values are an error.
+- An `mmdb` source is always loaded into memory. Setting `accessMode` on it is an error.
 - Set the same value on every middleware that uses the same source. Different values open it more than once.
 
-Copying a database (a download, or the temp copy that `cached` and `direct` read) does not leave it in the page cache.
+Copying a database (a download, or the temp copy lookups read) does not leave it in the page cache.
 
 ### Network for auto-update
 
@@ -549,7 +546,7 @@ excludedPathsRegex: "^[^/]*/(health|ready|live)$"
 | `ignoreVerbs` / path regex / `bypassHeaders` | Skip blocking; enrichment still runs |
 | `banIfError` / `disallowedStatusCode` / `banHtmlFilePath` | Lookup failure, missing country header, or no client IP. Default `banIfError: true`. `false` is fail-open on lookup only: CIDR, private, country lists, and `defaultAllow` still apply. |
 | `databaseSources` / `databaseAutoUpdateDir` | Local files and optional download. An unreadable dated file falls back to the seed and warns. |
-| `databaseSources.<name>.accessMode` | Where lookups read from. `bin`: `cached` (default) \| `memory` \| `direct`. `mmdb`: `memory` only |
+| `databaseSources.<name>.accessMode` | Where lookups of a `bin` source read from: `cached` (default) \| `direct` |
 | `logLevel` / `logFormat` | Plugin logs on Traefik stdout (`logFormat` default `text`) |
 
 ---

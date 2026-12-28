@@ -1,7 +1,6 @@
 package dbwrappers
 
 import (
-	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -17,8 +16,6 @@ import (
 const (
 	// AccessCached reads the file through the kernel page cache, which fills on demand.
 	AccessCached = "cached"
-	// AccessMemory loads the whole file into the process. There is no temp copy.
-	AccessMemory = "memory"
 	// AccessDirect reads the disk on every lookup and caches nothing.
 	AccessDirect = "direct"
 )
@@ -28,47 +25,20 @@ func NormalizeAccessMode(mode string) (string, error) {
 	switch m := strings.ToLower(strings.TrimSpace(mode)); m {
 	case "":
 		return AccessCached, nil
-	case AccessCached, AccessMemory, AccessDirect:
+	case AccessCached, AccessDirect:
 		return m, nil
 	default:
-		return "", fmt.Errorf("invalid accessMode %q, must be one of: %s, %s, %s",
-			mode, AccessCached, AccessMemory, AccessDirect)
+		return "", fmt.Errorf("invalid accessMode %q, must be one of: %s, %s",
+			mode, AccessCached, AccessDirect)
 	}
 }
 
 // openBINReader opens path for mode.
 func openBINReader(path, mode string) (ip2loc.DBReader, error) {
-	switch mode {
-	case AccessMemory:
-		return loadBIN(path)
-	case AccessDirect:
+	if mode == AccessDirect {
 		return openDirectReader(path)
-	default:
-		return os.Open(path)
 	}
-}
-
-// memoryReader is a BIN held in the process.
-type memoryReader struct {
-	*bytes.Reader
-}
-
-// Close has nothing to release: the bytes go with the last lookup that holds them.
-func (memoryReader) Close() error { return nil }
-
-// loadBIN reads the whole file. Yaegi v2 panics when a plugin passes its memory quota
-// (1 GiB in Traefik), so that becomes an error the caller can fall back from.
-func loadBIN(path string) (reader ip2loc.DBReader, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			reader, err = nil, fmt.Errorf("loading the database into memory: %v", r)
-		}
-	}()
-	content, err := fileutils.ReadFileUncached(path)
-	if err != nil {
-		return nil, err
-	}
-	return memoryReader{bytes.NewReader(content)}, nil
+	return os.Open(path)
 }
 
 // directPooledSize holds any read of the SDK (a row or a 256-byte string) even when it

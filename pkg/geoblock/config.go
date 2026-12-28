@@ -126,8 +126,8 @@ type DatabaseSource struct {
 	Path         string            `json:"path,omitempty" mapstructure:"path"`
 	DefaultFile  string            `json:"defaultFile,omitempty" mapstructure:"defaultFile"`
 	Enabled      *bool             `json:"enabled,omitempty" mapstructure:"enabled"`
-	// AccessMode is where lookups read this source from: cached, memory, or direct.
-	// Empty is cached for bin. An mmdb source only supports memory, also when empty.
+	// AccessMode is where lookups read a bin source from: cached or direct. Empty is cached.
+	// An mmdb source is always loaded into memory and rejects it.
 	AccessMode string `json:"accessMode,omitempty" mapstructure:"accessMode"`
 	// Fields maps on-disk path → Record key string, or {key, type}. Do not set with FieldsPreconfigured.
 	Fields map[string]any `json:"fields,omitempty" mapstructure:"fields"`
@@ -433,9 +433,13 @@ func validateDatabaseSources(cfg *Config) error {
 		if err != nil {
 			return fmt.Errorf("databaseSources.%s: %w", key, err)
 		}
-		entry.AccessMode, err = resolveAccessMode(entry.AccessMode, databaseType)
-		if err != nil {
-			return fmt.Errorf("databaseSources.%s: %w", key, err)
+		if databaseType == dbsource.TypeBIN {
+			entry.AccessMode, err = dbwrappers.NormalizeAccessMode(entry.AccessMode)
+			if err != nil {
+				return fmt.Errorf("databaseSources.%s: %w", key, err)
+			}
+		} else if strings.TrimSpace(entry.AccessMode) != "" {
+			return fmt.Errorf("databaseSources.%s: accessMode is only valid with databaseType %s", key, dbsource.TypeBIN)
 		}
 		// Expand the preset into Fields. Clear the name so a later Prepare is not both-set.
 		entry.DatabaseType = databaseType
@@ -445,23 +449,6 @@ func validateDatabaseSources(cfg *Config) error {
 		cfg.DatabaseSources[key] = entry
 	}
 	return nil
-}
-
-// resolveAccessMode normalizes accessMode for the format. The MMDB decoder works on the
-// whole file in memory, so that is the only mode it supports.
-func resolveAccessMode(accessMode, databaseType string) (string, error) {
-	if databaseType != dbsource.TypeMMDB {
-		return dbwrappers.NormalizeAccessMode(accessMode)
-	}
-	if strings.TrimSpace(accessMode) == "" {
-		return dbwrappers.AccessMemory, nil
-	}
-	mode, err := dbwrappers.NormalizeAccessMode(accessMode)
-	if err == nil && mode != dbwrappers.AccessMemory {
-		err = fmt.Errorf("accessMode %s is not supported with databaseType %s, only %s",
-			mode, dbsource.TypeMMDB, dbwrappers.AccessMemory)
-	}
-	return mode, err
 }
 
 // resolveSourceFields expands a preset or validates an operator map. Both set is an error.

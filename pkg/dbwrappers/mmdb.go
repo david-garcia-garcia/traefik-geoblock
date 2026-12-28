@@ -126,7 +126,7 @@ func (w *MMDB) publishFile(path, sourcePath string, retire func()) (*dbutils.DBV
 		retire()
 		return nil, true, nil
 	}
-	disposeAfterGrace(func() { _ = old.Close() }, retire, !w.life.servesFromFile)
+	disposeAfterGrace(func() { _ = old.Close() }, retire)
 	return nil, true, nil
 }
 
