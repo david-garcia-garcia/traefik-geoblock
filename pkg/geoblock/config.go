@@ -72,6 +72,10 @@ type Config struct {
 	DatabaseSources map[string]DatabaseSource `json:"databaseSources,omitempty" mapstructure:"databaseSources"`
 	// DatabaseAutoUpdateDir is the shared dir for dated files. Empty with an enabled URL uses a temp dir.
 	DatabaseAutoUpdateDir string `json:"databaseAutoUpdateDir,omitempty" mapstructure:"databaseAutoUpdateDir"`
+	// DatabaseCopyDirectRead reads the source of a database copy without filling the page cache. Linux only.
+	DatabaseCopyDirectRead bool `json:"databaseCopyDirectRead,omitempty" mapstructure:"databaseCopyDirectRead"`
+	// DatabaseCopyDirectWrite writes a database copy without filling the page cache. Linux only.
+	DatabaseCopyDirectWrite bool `json:"databaseCopyDirectWrite,omitempty" mapstructure:"databaseCopyDirectWrite"`
 
 	// Country-based rules (ISO 3166-1 alpha-2 format)
 	AllowedCountries []string // Whitelist of countries to allow
@@ -322,6 +326,10 @@ func catalogSource(cfg *Config, key, databaseType string) dbsource.Config {
 		Dir:             strings.TrimSpace(cfg.DatabaseAutoUpdateDir),
 		MinAge:          dbsource.DefaultMinAge,
 		DefaultFileName: strings.TrimSpace(entry.DefaultFile),
+		Copy: fileutils.CopyOptions{
+			DirectRead:  cfg.DatabaseCopyDirectRead,
+			DirectWrite: cfg.DatabaseCopyDirectWrite,
+		},
 	}
 }
 

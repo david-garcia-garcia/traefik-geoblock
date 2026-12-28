@@ -12,5 +12,5 @@ YAEGI_MODULE := github.com/david-garcia-garcia/traefik-geoblock
 YAEGI_PACKAGES := pkg/fileutils pkg/dbutils pkg/logging
 
 test-yaegi:
-	for p in $(YAEGI_PACKAGES); do GO111MODULE=off yaegi test -v $(YAEGI_MODULE)/$$p || exit 1; done
+	for p in $(YAEGI_PACKAGES); do GO111MODULE=off yaegi test -syscall -v $(YAEGI_MODULE)/$$p || exit 1; done
 .PHONY: test-yaegi

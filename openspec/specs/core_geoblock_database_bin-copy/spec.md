@@ -66,3 +66,15 @@ When initialize would copy a dated catalog BIN and a bundled `defaultFile` exist
 #### Scenario: Hot-swap logs opened file size
 - **WHEN** a BIN hot-swaps to a new file
 - **THEN** `BIN hot-swapped` includes `size_bytes` equal to that new opened file’s size
+
+### Requirement: Database copies can skip the page cache
+`databaseCopyDirectRead` and `databaseCopyDirectWrite` SHALL default to false, and a copy with both false SHALL behave as before. When one is true, the temp copy and the stored download SHALL bypass the page cache on that side where the platform and filesystem allow it, and SHALL otherwise fall back to a buffered copy without failing. The temp copy SHALL then log one `BIN copied` line whose `direct_read` and `direct_write` are the sides really used. Lookups SHALL keep using the page cache.
+
+#### Scenario: Direct copy is identical
+- **WHEN** a dated BIN is copied with either setting true
+- **THEN** the temp copy has the same bytes as the dated file
+
+#### Scenario: Unsupported filesystem falls back
+- **WHEN** a setting is true and the filesystem refuses direct I/O
+- **THEN** the BIN still opens from a complete temp copy
+- **AND** the `BIN copied` line reports that side as false

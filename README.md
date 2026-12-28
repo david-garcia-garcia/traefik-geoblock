@@ -331,6 +331,25 @@ databaseAutoUpdateDir: "/data/geoblock"
 #     - geoblock-db:/data/geoblock
 ```
 
+### Page cache used by database copies
+
+A dated BIN is served from a temp copy, at startup and on each hot swap. An ordinary copy leaves both files in the Linux page cache, and the kernel charges those pages to the container: up to twice the size of the BIN. The memory is reclaimable, but it inflates memory graphs. Two settings, both off by default, keep a copy out of the page cache:
+
+| Setting | Effect |
+| --- | --- |
+| `databaseCopyDirectWrite: true` | The temp copy, and the dated file an auto-update stores, are written without being cached. |
+| `databaseCopyDirectRead: true` | The file being copied is read without being cached. |
+
+```yaml
+databaseCopyDirectRead: true
+databaseCopyDirectWrite: true
+```
+
+- Lookups still use the page cache, so it fills again with the pages your traffic really reads. The first lookups after startup or a hot swap read from disk.
+- Both use `O_DIRECT` and only work on Linux. If the platform or filesystem refuses it, the copy goes through the page cache as before. With either setting on, each temp copy logs one `BIN copied` line; `direct_read` / `direct_write` say what was really used, and `duration_ms` how long it took.
+- They do not help when the temp directory is a `tmpfs`: those files live in memory anyway. MMDB files are loaded into the process and have no temp copy.
+- Set the same values on every middleware that uses the same database. Different values open separate copies.
+
 ### Network for auto-update
 
 For automatic updates, allow outbound HTTPS to the vendor you configured:
@@ -522,6 +541,7 @@ excludedPathsRegex: "^[^/]*/(health|ready|live)$"
 | `ignoreVerbs` / path regex / `bypassHeaders` | Skip blocking; enrichment still runs |
 | `banIfError` / `disallowedStatusCode` / `banHtmlFilePath` | Lookup failure, missing country header, or no client IP. Default `banIfError: true`. `false` is fail-open on lookup only: CIDR, private, country lists, and `defaultAllow` still apply. |
 | `databaseSources` / `databaseAutoUpdateDir` | Local files and optional download. An unreadable dated file falls back to the seed and warns. |
+| `databaseCopyDirectRead` / `databaseCopyDirectWrite` | Keep database copies out of the Linux page cache. Default false. |
 | `logLevel` / `logFormat` | Plugin logs on Traefik stdout (`logFormat` default `text`) |
 
 ---

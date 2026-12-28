@@ -289,8 +289,16 @@ func (l *lifecycle) sourcePath() string {
 func (l *lifecycle) createLocalCopy(sourcePath string) (string, error) {
 	name := copyName(l.source.DatabaseType, fileToken(l.source.Key), time.Now().UnixNano())
 	tmpFile := filepath.Join(os.TempDir(), name)
-	if err := fileutils.Copy(sourcePath, tmpFile, false); err != nil {
+	start := time.Now()
+	used, err := fileutils.CopyWith(sourcePath, tmpFile, false, l.source.Copy)
+	if err != nil {
 		return "", fmt.Errorf("failed to create local copy: %w", err)
+	}
+	if l.source.Copy.Enabled() {
+		// A side that was asked for and reads false here fell back to the page cache.
+		l.logger.Info(l.subject+" copied", "source_path", sourcePath, "path", tmpFile,
+			"direct_read", used.DirectRead, "direct_write", used.DirectWrite,
+			"duration_ms", time.Since(start).Milliseconds())
 	}
 	return tmpFile, nil
 }
