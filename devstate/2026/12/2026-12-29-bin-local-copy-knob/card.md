@@ -20,17 +20,17 @@ The shared lifecycle already opened a file in place as the fallback when the sta
 **End users.** None.
 
 ## Merge readiness
-In progress. 0 items remain.
+Ready for review. 0 items remain.
 
 Priority: P2 — operators with a very large BIN wait at startup, and the workaround loses automatic updates
-Reviewed head: 18cc4d3
+Reviewed head: 1546bca
 Owner decision: None.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
-| Overall readiness | 1/6 | Not ready |
-| CI proof | 1/6 | not seen |
+| Overall readiness | 6/6 | Ready |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52593607257 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -40,7 +40,7 @@ Owner decision: None.
 | Branch | 2026-12-29-bin-local-copy-knob pushed | `git` |
 | OpenSpec | bin-local-copy-knob | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/traefik-geoblock/pull/117 | pr-host |
-| CI | not seen | caller omitted CI snapshot |
+| CI | build 52593607257 succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52593607257 | https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52593607257 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -59,7 +59,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-29-bin-local-copy-knob on branch 2026-12-29-bin-local-copy-knob targeting master; PR https://github.com/david-garcia-garcia/traefik-geoblock/pull/117; CI not seen.
+Ticket 2026-12-29-bin-local-copy-knob on branch 2026-12-29-bin-local-copy-knob targeting master; PR https://github.com/david-garcia-garcia/traefik-geoblock/pull/117; CI build 52593607257 succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52593607257.
 
 ## Explore Decisions
 None.
@@ -85,7 +85,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 18cc4d365f3de409bb21781711e5babfa39ecb28 | Card must match the branch you measured |
+| Reviewed head | 1546bca1e406ea3cc2d6e94b6eb7e374271113ac | Card must match the branch you measured |
 
 ### Stored data model
 None.
