@@ -18,6 +18,7 @@ import (
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbsource"
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbutils"
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/fileutils"
+	"github.com/david-garcia-garcia/traefik-geoblock/pkg/logging"
 	"github.com/david-garcia-garcia/traefik-middleware-utilities/reclaim"
 )
 
@@ -28,6 +29,12 @@ type MMDBConfig struct {
 	AllowMissing    bool
 	DefaultFileName string
 	MinAge          time.Duration
+	// OwnerPlugin is the creating middleware name on MMDB log lines. Omitted from the share hash.
+	OwnerPlugin string `json:"-"`
+	// OwnerLevel is the log level for that owner logger. Omitted from the share hash.
+	OwnerLevel string `json:"-"`
+	// OwnerFormat is the log format for that owner logger. Omitted from the share hash.
+	OwnerFormat string `json:"-"`
 }
 
 // MMDB is one open MaxMind DB (FromBytes) for the shared lifecycle.
@@ -55,10 +62,15 @@ func mmdbKey(cfg MMDBConfig) string {
 }
 
 // OpenMMDB returns the singleton MMDB for cfg and binds ctx on the process table.
+// logger is the reclaim table logger. Wrapper lines use NewOwner when OwnerPlugin is set.
 func OpenMMDB(ctx context.Context, cfg MMDBConfig, logger *slog.Logger) (*MMDB, error) {
 	key := mmdbKey(cfg)
+	wrap := logger
+	if cfg.OwnerPlugin != "" {
+		wrap = logging.NewOwner(cfg.OwnerPlugin, cfg.OwnerLevel, cfg.OwnerFormat)
+	}
 	return reclaim.OpenTyped[*MMDB](ctx, currentTable(), key, logger, func() (any, reclaim.Hooks, error) {
-		created, err := newMMDB(cfg, logger)
+		created, err := newMMDB(cfg, wrap)
 		if err != nil {
 			return nil, reclaim.Hooks{}, err
 		}

@@ -325,6 +325,7 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 		httpCfg.OwnerPlugin = ownerName
 		httpCfg.OwnerLevel = cfg.LogLevel
 		httpCfg.OwnerFormat = cfg.LogFormat
+		// Fields go in at open, not per lookup like BIN and MMDB: the cache keeps mapped Records.
 		source, err := dbwrappers.OpenHTTP(ctx, httpCfg, entry.bound, logger)
 		if err != nil {
 			return nil, err
@@ -357,6 +358,9 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 			DefaultFileName: src.DefaultFileName,
 			AllowMissing:    catalogAllowsMissing(src),
 			MinAge:          dbsource.DefaultMinAge,
+			OwnerPlugin:     ownerName,
+			OwnerLevel:      cfg.LogLevel,
+			OwnerFormat:     cfg.LogFormat,
 		}, logger)
 		if err != nil {
 			return nil, err
