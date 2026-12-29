@@ -105,6 +105,32 @@ func TestBIN_OpenInPlaceAfterUpdate(t *testing.T) {
 	}
 }
 
+func TestBIN_OpenInPlaceUnreadableDatedUsesBundledFile(t *testing.T) {
+	moduleRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TRAEFIK_PLUGIN_GEOBLOCK_PATH", moduleRoot)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "20990101_paid.BIN"), make([]byte, 4096), 0600); err != nil {
+		t.Fatal(err)
+	}
+	const bundled = "IP2LOCATION-LITE-DB1.IPV6.BIN"
+	w, err := newBIN(BINConfig{
+		Dir:             dir,
+		Source:          dbsource.Config{Key: "paid", DatabaseType: dbsource.TypeBIN},
+		DefaultFileName: bundled,
+		OpenInPlace:     true,
+	}, testLogger())
+	if err != nil {
+		t.Fatalf("newBIN: %v", err)
+	}
+	t.Cleanup(w.Close)
+	if want := filepath.Join(moduleRoot, "seeds", bundled); w.SourcePath() != want {
+		t.Fatalf("SourcePath()=%s, want %s", w.SourcePath(), want)
+	}
+}
+
 func TestBIN_OpenInPlaceUnreadableDatedUsesPath(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "20990101_paid.BIN"), make([]byte, 4096), 0600); err != nil {

@@ -7,6 +7,7 @@ A downloaded BIN is copied to the temp directory before it is opened. With a ver
 - `databaseSources.<name>.localCopy` on `bin` rows. Default `true`: today's behavior.
 - `false` opens the dated BIN where it is, at startup and on every update. The bundled file does not go first.
 - `localCopy` on an enabled `mmdb` or `http` row fails plugin creation.
+- `BIN copied`, with the time the copy took, is logged at `info` instead of `debug`.
 
 ## Capabilities
 

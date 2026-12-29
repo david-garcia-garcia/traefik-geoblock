@@ -296,7 +296,7 @@ func (l *lifecycle) createLocalCopy(sourcePath string) (string, error) {
 		return "", fmt.Errorf("failed to create local copy: %w", err)
 	}
 	// direct false means the copy went through the page cache.
-	l.logger.Debug(l.subject+" copied", "source_path", sourcePath, "path", tmpFile, "direct", direct,
+	l.logger.Info(l.subject+" copied", "source_path", sourcePath, "path", tmpFile, "direct", direct,
 		"duration_ms", time.Since(start).Milliseconds())
 	return tmpFile, nil
 }

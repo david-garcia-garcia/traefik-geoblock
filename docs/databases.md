@@ -103,7 +103,7 @@ A dated file that cannot be read is skipped with a warning, and the fallback is 
 
 If none of those exist, it depends on the row. With a `url`, or with neither `path` nor `defaultFile`, the plugin starts with a warning and the source fails until a file arrives; if it is your only source, `banIfError` decides meanwhile. Otherwise the middleware does not start.
 
-A `bin` source with a bundled file opens that one first, so Traefik does not wait, and changes to the dated file right after.
+A `bin` source with a bundled file opens that one first, so Traefik does not wait, and changes to the dated file right after, unless [`localCopy`](#temporary-copy) is `false`.
 
 Set `databaseAutoUpdateDir` when a bound entry has a URL. Prefer a persistent volume that survives container replace. If the dir is empty, the plugin WARNs and writes dated files under the process temp dir (`traefik-geoblock`). That path is wiped on container replace — do not rely on `/tmp` in production. After a restart with an empty dir the plugin falls back to seed/`path` and downloads again.
 
@@ -115,7 +115,7 @@ databaseAutoUpdateDir: "/data/geoblock"
 
 ## Temporary copy
 
-A downloaded `bin` database is copied to the temporary folder of the Traefik process, and lookups read that copy. With a very large file the copy takes time and disk space. Without a bundled file to open meanwhile, Traefik waits for it at startup.
+A downloaded `bin` database is copied to the temporary folder of the Traefik process, and lookups read that copy. With a very large file the copy takes time and disk space. Without a bundled file to open meanwhile, Traefik waits for it at startup. Each copy logs `BIN copied` at `info`, with the time it took in `duration_ms`.
 
 `localCopy: false` opens the file where it is, in `databaseAutoUpdateDir`, both at startup and after an update:
 

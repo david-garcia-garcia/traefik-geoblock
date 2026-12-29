@@ -10,10 +10,12 @@ A dated BIN in `databaseAutoUpdateDir` is copied to the process temp directory b
 - `path` and the bundled seed are opened in place: `pkg/dbwrappers/lifecycle.go` `chooseStartupTarget`.
 - MMDB is read into memory and never copied: `pkg/dbwrappers/mmdb.go` `publishFile`.
 - A setting to skip the copy: not found (`pkg/geoblock/config.go` `DatabaseSource`).
+- The copy duration is logged only at DEBUG: `pkg/dbwrappers/lifecycle.go` `createLocalCopy`.
 
 ## Desired
 - `databaseSources.<name>.localCopy`, a boolean, default `true` (today's behavior).
 - `localCopy: false` on a `bin` row opens the dated BIN where it is, at startup and on every update.
+- Added in chat during the run: when the copy is made, an INFO log line says how long it took.
 
 ## Affected
 - `pkg/geoblock/config.go`, `pkg/geoblock/plugin.go`
