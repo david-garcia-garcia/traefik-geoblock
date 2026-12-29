@@ -12,6 +12,14 @@ Country, region, city, ISP, domain, and ASN for one IP. Lookup writes country on
 **requestHeaderEnrich**:
 Traefik map of request header name → metadata key (`country`, `country_name`, `continent`, `continent_code`, `region`, `city`, `latitude`, `longitude`, `isp`, `domain`, `asn`).
 
+**Priority**:
+The order in which Lookup asks the catalog rows: higher first, equal values by catalog key. Omitted is 0 for `bin` / `mmdb` and -100 for `http`.
+_Avoid_: weight (a traffic share in Traefik); renaming a row to move it
+
+**Remote source**:
+A source that costs a network request per Lookup (`databaseType: http`). `Combined` calls it only while one of its `FillKeys` is empty.
+_Avoid_: calling an http row a database
+
 ## Overview
 
 `NewCore` opens enabled `databaseSources` only when `mode` is `enrich` or `enrichandblock`. Request path calls `Lookup` and gets a `Record`, then writes `countryHeader` and `requestHeaderEnrich`. An empty field is the string `null`. Country on a private IP is `PRIVATE`. A public IP no enabled source returns a country for is `XX`. A `bin` miss (`country_short` `-`) is empty on the Record so a later source may fill country; a BIN-only miss still yields `XX`. `block` and `disabled` do not open catalog sources. A `bin` LITE DB1 is country-only. Region/city/ISP/domain need a richer BIN; coordinates need DB5, DB6, DB8, DB9, DB10, or DB11 up (a `0,0` pair is empty). ASN LITE is a second `bin` row with `fieldsPreconfigured: ip2location_asn` (no shipped seed). An `mmdb` row decodes only the operator or preset Field paths (type `string`, `uint32`, or `float64`). A `float64` path absent for the IP stays empty (`null`), not `0`. The bundled seeds are `ipinfo_lite.mmdb` and official dummy `GeoIP2-Country-Test.mmdb`. Shipped `default_geolite` is a disabled unofficial Country GET.
@@ -25,6 +33,10 @@ Traefik map of request header name → metadata key (`country`, `country_name`, 
 - File location and keep-current: see Source (`core_geoblock_database_source`). Open and field maps: see Wrapper (`core_geoblock_database_wrapper`).
 - MMDB Lookup walks dotted paths from the row map (`country_code`, `country.iso_code`, …). The plugin does not parse `accountId:licenseKey`.
 - `countryHeader` defaults to `X-IPCountry` when omitted. Lookup writes it; block reads it.
+
+- Order, skipping, and the failure rule live in `dbprovider.Combined`. Set `Priority`, `Remote`, and `FillKeys` on `Named`; do not add them to a source.
+- A file source error is dropped when another source answers. A Remote source that maps `country` returns its error when nobody found a country, so `banIfError` applies.
+- An http row that maps no key written to a header is not opened, and that is logged as a warning.
 
 ## Pattern snippet
 

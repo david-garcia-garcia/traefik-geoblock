@@ -233,9 +233,9 @@ docker run -e TRAEFIK_PLUGIN_GEOBLOCK_PATH=/plugins-local/src/github.com/david-g
 
 ## GeoIP database
 
-Lookups are local. There is no outbound GeoIP API on the request path. Enable **auto-update** and point `databaseAutoUpdateDir` at a persistent volume so the file stays current and hot-swaps without restarting Traefik.
+Lookups are local by default, with no outbound call on the request path. Only an [`http` source](#http-lookup-services) calls an external service. Enable **auto-update** and point `databaseAutoUpdateDir` at a persistent volume so the file stays current and hot-swaps without restarting Traefik.
 
-An empty catalog opens the bundled IP2Location LITE country database (`default_ip2location`). Enable another source and set `default_ip2location.enabled: false` if you do not want both. Several enabled rows merge in **lexicographic catalog-key order** (first non-empty field wins).
+An empty catalog opens the bundled IP2Location LITE country database (`default_ip2location`). Enable another source and set `default_ip2location.enabled: false` if you do not want both. Several enabled rows are consulted in [`priority`](#source-priority) order, and the first non-empty value of each field wins.
 
 ```yaml
 databaseAutoUpdateDir: "/data/geoblock"
@@ -267,7 +267,7 @@ databaseSources:
   #     Authorization: "Basic YOUR_BASE64_ACCOUNTID_LICENSEKEY"
 ```
 
-Each enabled row needs `databaseType` (`bin` or `mmdb`) and either `fieldsPreconfigured` or a `fields` map — not both. Token and permalink URLs with no file extension need `archive` (`zip`, `tar.gz`, or `none`).
+Each enabled row needs `databaseType` (`bin`, `mmdb`, or [`http`](#http-lookup-services)) and either `fieldsPreconfigured` or a `fields` map — not both. Token and permalink URLs with no file extension need `archive` (`zip`, `tar.gz`, or `none`).
 
 Reserved catalog keys are inserted when missing. An operator-defined reserved key is kept.
 
@@ -286,6 +286,62 @@ Token and account downloads are operator rows (any key name). Set `archive` on p
 | `asnlite` | `bin` / `zip` | `ip2location_asn` | `https://www.ip2location.com/download?token=YOUR_TOKEN&file=DBASNLITEBINIPV6` |
 | `lite` | `mmdb` / `none` | `ipinfo_lite` | `https://ipinfo.io/data/ipinfo_lite.mmdb?token=YOUR_TOKEN` |
 | `geolite` | `mmdb` / `tar.gz` | `maxmind_country` (or `maxmind_city` / `maxmind_asn`) | `https://download.maxmind.com/geoip/databases/GeoLite2-Country/download?suffix=tar.gz` plus `headers.Authorization: Basic …` |
+
+### Source priority
+
+Any row accepts an integer `priority`. The highest is consulted first, and a later source only fills the fields that are still empty. Rows with the same priority go in alphabetical order of their key.
+
+An omitted `priority` is `0` for `bin` and `mmdb`, and `-100` for `http`, so local databases go before external services unless you say otherwise.
+
+### HTTP lookup services
+
+`databaseType: http` asks an HTTP service for each client IP instead of reading a local file.
+
+```yaml
+databaseSources:
+  default_ip2location:
+    enabled: false        # otherwise the local database answers first
+  geojs:
+    databaseType: http
+    url: "https://get.geojs.io/v1/ip/country/{ip}.json"
+    fields:
+      country: country    # JSON path: field
+```
+
+| Setting | Role |
+| --- | --- |
+| `url` | `http` or `https` address. `{ip}` is replaced by the client IP and is required. |
+| `headers` | Sent with every request, for example `Authorization` |
+| `fields` | Dotted JSON path to field (`location.country.code: country`, `subdivisions.0.name: region`). For a plain-text response use `$body: country` (`$$body` in Docker Compose labels). |
+| `http.timeout` | Limit for each request, as a duration. Default `750ms`. |
+
+`fieldsPreconfigured`, `archive`, `path` and `defaultFile` do not apply to an `http` row.
+
+To use a local database and ask the service only for what it lacks, leave both enabled. To prefer the service and keep the local database as a fallback, raise its priority:
+
+```yaml
+requestHeaderEnrich:
+  X-Geo-City: city
+databaseSources:
+  # default_ip2location stays enabled as the fallback
+  remote:
+    databaseType: http
+    priority: 10
+    url: "https://api.ip2location.io/?ip={ip}&format=json"
+    headers:
+      Authorization: "Bearer YOUR_KEY"
+    fields:
+      country_code: country
+      city_name: city
+```
+
+Before you enable one:
+
+- **There is no cache yet.** The service is called on every request that needs it, so its latency is added to the request and its quota is spent. It is not called when earlier sources already filled every field you use.
+- **It also runs for traffic that is never blocked** (`ignoreVerbs`, excluded paths, `bypassHeaders`, allowed CIDRs), because enrichment comes first.
+- **A failure follows `banIfError`** when no other source knows the country. With the default `true`, clients are blocked while the service is down. A failure is a timeout, a status other than 200, or a country that is not a two-letter code. Redirects are not followed.
+- **Use `ipHeaderStrategy: RightmostUntrusted`.** With `CheckAll`, a client can list many addresses in `X-Forwarded-For` and each one becomes a call.
+- **Client IPs are sent to that service.** Private and other non-public addresses are not. Prefer `https`, and check the provider's terms.
 
 ### `fieldsPreconfigured`
 
@@ -340,7 +396,7 @@ For automatic updates, allow outbound HTTPS to the vendor you configured:
 - `ipinfo.io` — IPinfo Lite MMDB (token; the response redirects to IPinfo’s CDN)
 - `download.maxmind.com` — MaxMind GeoLite2/GeoIP2 permalink (`accountId:licenseKey`; the response redirects)
 
-An empty `databaseSources` still inserts enabled `default_ip2location` with the LITE ZIP URL, so auto-update still needs `download.ip2location.com` unless you disable that row or keep the reserved key without a URL. Lookups stay local either way.
+An empty `databaseSources` still inserts enabled `default_ip2location` with the LITE ZIP URL, so auto-update still needs `download.ip2location.com` unless you disable that row or keep the reserved key without a URL. Lookups stay local either way, unless you add an `http` source.
 
 ## Configuration reference
 
@@ -521,7 +577,7 @@ excludedPathsRegex: "^[^/]*/(health|ready|live)$"
 | `ipHeaderStrategy` | Which hop to evaluate when several IPs are present |
 | `ignoreVerbs` / path regex / `bypassHeaders` | Skip blocking; enrichment still runs |
 | `banIfError` / `disallowedStatusCode` / `banHtmlFilePath` | Lookup failure, missing country header, or no client IP. Default `banIfError: true`. `false` is fail-open on lookup only: CIDR, private, country lists, and `defaultAllow` still apply. |
-| `databaseSources` / `databaseAutoUpdateDir` | Local files and optional download. An unreadable dated file falls back to the seed and warns. |
+| `databaseSources` / `databaseAutoUpdateDir` | Local files with optional download, and HTTP lookup services. `priority` sets the order. An unreadable dated file falls back to the seed and warns. |
 | `logLevel` / `logFormat` | Plugin logs on Traefik stdout (`logFormat` default `text`) |
 
 ---

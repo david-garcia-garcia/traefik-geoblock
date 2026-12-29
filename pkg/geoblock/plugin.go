@@ -246,7 +246,7 @@ func (p *Plugin) bindDatabase(life context.Context, cfg *Config) error {
 	if !ModeLooksUp(p.mode) {
 		return nil
 	}
-	db, err := openCatalogSources(life, cfg, p.name, p.logger)
+	db, err := openCatalogSources(life, cfg, p.name, p.requestHeaderEnrich, p.logger)
 	if err != nil {
 		return fmt.Errorf("%s: failed to open catalog sources: %w", p.name, err)
 	}
@@ -254,27 +254,66 @@ func (p *Plugin) bindDatabase(life context.Context, cfg *Config) error {
 	return nil
 }
 
-// openCatalogSources opens each enabled row and returns a Combined Lookup.
-func openCatalogSources(ctx context.Context, cfg *Config, ownerName string, logger *slog.Logger) (dbprovider.Provider, error) {
+// openCatalogSources opens each enabled row and returns a Combined Lookup. enrich says which
+// Record keys this middleware uses, so an http row is only asked for those.
+func openCatalogSources(ctx context.Context, cfg *Config, ownerName string, enrich map[string]string, logger *slog.Logger) (dbprovider.Provider, error) {
 	var sources []dbprovider.Named
 	for _, key := range enabledSourceKeys(cfg) {
+		entry := cfg.DatabaseSources[key]
+		source := dbprovider.Named{Key: key, Priority: sourcePriority(entry)}
+		if sourceType(entry) == dbwrappers.TypeHTTP {
+			source.Remote = true
+			source.FillKeys = usedRecordKeys(entry.bound, enrich)
+			if len(source.FillKeys) == 0 {
+				logger.Warn("http source maps no field this middleware uses; it is not queried", "key", key)
+				continue
+			}
+			if cfg.IPHeaderStrategy == IPHeaderStrategyCheckAll {
+				logger.Warn("http source with ipHeaderStrategy CheckAll sends one request per client IP listed in ipHeaders; prefer RightmostUntrusted", "key", key)
+			}
+		}
 		lookup, err := openCatalogRow(ctx, cfg, key, ownerName, logger)
 		if err != nil {
 			return nil, err
 		}
-		sources = append(sources, dbprovider.Named{Key: key, Provider: lookup})
+		source.Provider = lookup
+		sources = append(sources, source)
 	}
 	if len(sources) == 0 {
-		return nil, fmt.Errorf("no enabled databaseSources")
+		return nil, fmt.Errorf("no usable databaseSources")
 	}
 	return dbprovider.NewCombined(sources), nil
+}
+
+// usedRecordKeys is the Record keys fields maps that enrich also writes to a header.
+func usedRecordKeys(fields dbwrappers.FieldMap, enrich map[string]string) []string {
+	written := make(map[string]struct{}, len(enrich))
+	for _, recordKey := range enrich {
+		written[recordKey] = struct{}{}
+	}
+	var used []string
+	for _, field := range fields {
+		if _, ok := written[field.Key]; ok {
+			used = append(used, field.Key)
+		}
+	}
+	return used
 }
 
 // openCatalogRow opens one format wrapper Lookup for a catalog key.
 func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, logger *slog.Logger) (dbprovider.Provider, error) {
 	entry := cfg.DatabaseSources[key]
-	databaseType := strings.ToLower(strings.TrimSpace(entry.DatabaseType))
-	switch databaseType {
+	switch sourceType(entry) {
+	case dbwrappers.TypeHTTP:
+		httpCfg, err := httpSourceConfig(key, entry)
+		if err != nil {
+			return nil, err
+		}
+		source := dbwrappers.NewHTTPSource(httpCfg, logger)
+		fields := entry.bound
+		return dbprovider.Bind(func(ip string) (dbprovider.Record, error) {
+			return source.LookupRecord(ip, fields)
+		}), nil
 	case dbsource.TypeBIN:
 		src := catalogSource(cfg, key, dbsource.TypeBIN)
 		bin, err := dbwrappers.OpenBIN(ctx, dbwrappers.BINConfig{

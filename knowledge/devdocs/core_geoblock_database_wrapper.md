@@ -22,6 +22,10 @@ _Avoid_: a request-path mutex on either format; setting BIN `w.db` to nil on Clo
 A wrapper open flag that lets initialize return with no published handle so keep-current can GET. Catalog sets it when the row has a URL, or both `path` and `defaultFile` are empty.
 _Avoid_: treating a missing `defaultFile` with no URL as optional
 
+**HTTPSource**:
+The `databaseType: http` lookup (`http.go`): one GET per IP, response mapped through the row `FieldMap`. No file, no Lifecycle, no reclaim entry, no state between lookups.
+_Avoid_: wrapper; sending an http row through `pkg/dbsource`
+
 ## Overview
 
 `pkg/dbwrappers` owns BIN and MMDB open/hot-swap and the named presets. `BIN.LookupRecord` and `MMDB.LookupRecord` take a `FieldMap` (path → Field) and fill a `Record`. MMDB decode uses each Field's type (`string`, `uint32`, or `float64` as a `*float64` leaf, nil when absent) so unused keys are skipped. BIN coordinates come from `Get_all` float32 `Latitude` / `Longitude`; a `0,0` pair is empty. The plugin never type-asserts a wrapper. Prepare expands `fieldsPreconfigured` into that map.
@@ -39,7 +43,12 @@ _Avoid_: treating a missing `defaultFile` with no URL as optional
 - `Provider.Close` must not close the shared wrapper.
 - Tests call `dbwrappers.Reset`. Short-grace plugin tests call `ResetWith`.
 
+- For an http row, call `ValidateHTTP` in Prepare, then `NewHTTPSource` and `LookupRecord(ip, fields)`. A path is a dotted JSON path (a numeric part indexes an array) or `$body` for the whole text. Field `type` is ignored.
+
 ## Gotchas
+
+- Everything `HTTPSource` returns becomes a request header, and Traefik fails a request whose header value is invalid. **Do** pass new values through `httpValue`, and the country through `httpCountry`.
+- `HTTPSource` errors and logs must not contain the row URL or headers (tokens).
 
 - Yaegi v2 (Traefik 3.8+) gives a plugin only a read-only `syscall` subset, even with `useUnsafe`. Raw system calls such as `fadvise` load but fail when called, so use `os` functions and `syscall` constants. Yaegi v1 reads `// +build` lines and `_GOOS` file names, not `//go:build`.
 - MMDB stays in memory: the vendor decoder indexes one `[]byte`, and Yaegi v2 refuses mmap. **Do** open it with `fileutils.ReadFileUncached` + `maxminddb.FromBytes`. After `go mod vendor`, run `scripts/apply-oschwald-yaegi-patch.ps1` so Yaegi never loads upstream mmap / `x/sys` (`incomplete type ifreq`).
@@ -58,6 +67,7 @@ rec, err := w.LookupRecord(ip, fields)
 ## Key files
 
 - `pkg/dbwrappers` — BIN, MMDB, `FieldMap`, presets, `Reset`
+- `pkg/dbwrappers/http.go` — `HTTPSource`, `ValidateHTTP`
 - `pkg/dbwrappers/lifecycle.go` — shared open/update/dispose, `databaseFormat`, `readGrace`, `disposeAfterGrace`
 - `pkg/dbwrappers/openreason.go` — `openReason` on the one opened line
 - `vendor/.../traefik-middleware-utilities/reclaim` — wrappers table (`any`)

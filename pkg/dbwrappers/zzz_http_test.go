@@ -1,0 +1,189 @@
+package dbwrappers
+
+import (
+	"bytes"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbprovider"
+)
+
+// newTestHTTPSource serves handler and returns a source for its /{ip} URL.
+func newTestHTTPSource(t *testing.T, handler http.HandlerFunc) *HTTPSource {
+	t.Helper()
+	srv := httptest.NewServer(handler)
+	t.Cleanup(srv.Close)
+	return NewHTTPSource(HTTPConfig{Key: "remote", URL: srv.URL + "/{ip}?token=secret", Timeout: 2 * time.Second}, nil)
+}
+
+// respondWith answers every request with status and body.
+func respondWith(status int, body string) http.HandlerFunc {
+	return func(rw http.ResponseWriter, _ *http.Request) {
+		rw.WriteHeader(status)
+		_, _ = rw.Write([]byte(body))
+	}
+}
+
+func TestHTTPSource_MapsResponse(t *testing.T) {
+	bodyCountry := FieldMap{"$body": {Key: dbprovider.MetaCountry}}
+	jsonFields := FieldMap{
+		"location.country.code": {Key: dbprovider.MetaCountry},
+		"location.lat":          {Key: dbprovider.MetaLatitude},
+		"subdivisions.0.name":   {Key: dbprovider.MetaRegion},
+		"asn":                   {Key: dbprovider.MetaAsn},
+		"city":                  {Key: dbprovider.MetaCity},
+	}
+	tests := []struct {
+		name   string
+		fields FieldMap
+		body   string
+		want   dbprovider.Record
+	}{
+		{"json", jsonFields,
+			`{"location":{"country":{"code":"es"},"lat":40.4168},"subdivisions":[{"name":"Madrid"}],"asn":15169,"city":"Madrid"}`,
+			dbprovider.Record{Country: "ES", Latitude: "40.4168", Region: "Madrid", Asn: "AS15169", City: "Madrid"}},
+		{"json missing, null and non-scalar are empty", jsonFields,
+			`{"location":{"country":null},"subdivisions":[],"city":{"name":"Madrid"}}`, dbprovider.Record{}},
+		{"value unsafe as a header is empty", jsonFields,
+			`{"location":{"country":{"code":"ES"}},"city":"a\r\nX-Evil: 1"}`, dbprovider.Record{Country: "ES"}},
+		{"oversized value is empty", jsonFields,
+			`{"location":{"country":{"code":"ES"}},"city":"` + strings.Repeat("a", 257) + `"}`, dbprovider.Record{Country: "ES"}},
+		{"text", bodyCountry, "ES\n", dbprovider.Record{Country: "ES"}},
+		{"text dash is unknown", bodyCountry, "-", dbprovider.Record{}},
+		{"text empty is unknown", bodyCountry, "", dbprovider.Record{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := newTestHTTPSource(t, respondWith(http.StatusOK, tt.body)).LookupRecord("8.8.8.8", tt.fields)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Errorf("got %+v want %+v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHTTPSource_FailedResponses(t *testing.T) {
+	jsonCountry := FieldMap{"country": {Key: dbprovider.MetaCountry}}
+	bodyCountry := FieldMap{"$body": {Key: dbprovider.MetaCountry}}
+	tests := []struct {
+		name   string
+		fields FieldMap
+		status int
+		body   string
+	}{
+		{"rate limited", jsonCountry, http.StatusTooManyRequests, `{"country":"ES"}`},
+		{"not json", jsonCountry, http.StatusOK, "ES"},
+		{"country name", jsonCountry, http.StatusOK, `{"country":"Spain"}`},
+		{"html page as text", bodyCountry, http.StatusOK, "<html>\n" + strings.Repeat("x", 500) + "</html>"},
+		{"body over the cap", jsonCountry, http.StatusOK, `{"country":"ES","pad":"` + strings.Repeat("x", httpMaxBodyBytes) + `"}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := newTestHTTPSource(t, respondWith(tt.status, tt.body)).LookupRecord("8.8.8.8", tt.fields)
+			if err == nil {
+				t.Fatalf("expected an error, got %+v", got)
+			}
+		})
+	}
+}
+
+func TestHTTPSource_SendsNormalizedIPAndHeaders(t *testing.T) {
+	var path, auth string
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		path, auth = req.URL.Path, req.Header.Get("Authorization")
+		_, _ = rw.Write([]byte("US"))
+	}))
+	defer srv.Close()
+	source := NewHTTPSource(HTTPConfig{
+		URL: srv.URL + "/{ip}", Headers: map[string]string{"Authorization": "Bearer k"}, Timeout: time.Second,
+	}, nil)
+	if _, err := source.LookupRecord("2001:4860:4860:0:0:0:0:8888", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err != nil {
+		t.Fatal(err)
+	}
+	if path != "/2001:4860:4860::8888" || auth != "Bearer k" {
+		t.Errorf("path %q authorization %q", path, auth)
+	}
+}
+
+func TestHTTPSource_InternalAddressesAreNotSent(t *testing.T) {
+	source := newTestHTTPSource(t, func(http.ResponseWriter, *http.Request) {
+		t.Error("the service was called")
+	})
+	for _, ip := range []string{"10.0.0.1", "127.0.0.1", "169.254.1.1", "fe80::1", "fc00::1", "0.0.0.0", "224.0.0.1"} {
+		got, err := source.LookupRecord(ip, FieldMap{"$body": {Key: dbprovider.MetaCountry}})
+		if err != nil || got != (dbprovider.Record{}) {
+			t.Errorf("%s: got %+v, %v", ip, got, err)
+		}
+	}
+}
+
+func TestHTTPSource_DoesNotFollowRedirects(t *testing.T) {
+	target := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("the redirect target was called")
+	}))
+	defer target.Close()
+	source := newTestHTTPSource(t, func(rw http.ResponseWriter, req *http.Request) {
+		http.Redirect(rw, req, target.URL, http.StatusFound)
+	})
+	if _, err := source.LookupRecord("8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err == nil {
+		t.Fatal("expected an error")
+	}
+}
+
+func TestHTTPSource_TimeoutErrorAndLogOmitURL(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-release }))
+	defer srv.Close()
+	defer close(release)
+	var logs bytes.Buffer
+	source := NewHTTPSource(HTTPConfig{Key: "remote", URL: srv.URL + "/{ip}?token=secret", Timeout: 50 * time.Millisecond},
+		slog.New(slog.NewTextHandler(&logs, nil)))
+	start := time.Now()
+	_, err := source.LookupRecord("8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}})
+	if err == nil {
+		t.Fatal("expected a timeout")
+	}
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("lookup took %s", elapsed)
+	}
+	if strings.Contains(err.Error(), "secret") || strings.Contains(logs.String(), "secret") {
+		t.Errorf("token leaked: err %v, log %s", err, logs.String())
+	}
+	if !strings.Contains(logs.String(), "level=WARN") || !strings.Contains(logs.String(), "key=remote") {
+		t.Errorf("missing warning with the row key: %s", logs.String())
+	}
+}
+
+func TestValidateHTTP(t *testing.T) {
+	country := FieldMap{"country": {Key: dbprovider.MetaCountry}}
+	tests := []struct {
+		name   string
+		url    string
+		fields FieldMap
+		ok     bool
+	}{
+		{"path", "https://geo.example/{ip}.json", country, true},
+		{"query", "http://geo.example/?ip={ip}", country, true},
+		{"empty", "", country, false},
+		{"no placeholder", "https://geo.example/", country, false},
+		{"placeholder in host", "https://{ip}/country", country, false},
+		{"placeholder in host and path", "https://{ip}.geo.example/{ip}", country, false},
+		{"other scheme", "file:///{ip}", country, false},
+		{"body with other paths", "https://geo.example/{ip}",
+			FieldMap{"$body": {Key: dbprovider.MetaCountry}, "city": {Key: dbprovider.MetaCity}}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := ValidateHTTP(HTTPConfig{URL: tt.url}, tt.fields); (err == nil) != tt.ok {
+				t.Errorf("err = %v, want ok %v", err, tt.ok)
+			}
+		})
+	}
+}

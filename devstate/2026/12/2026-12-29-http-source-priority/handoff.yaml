@@ -11,6 +11,6 @@ src: 85f5c07d35c13d23
 localTests: none
 requirement: requirement.md
 comments: none
-explore: none
-change: none
-pr: none
+explore: explore.md
+change: http-source-priority
+pr: { id: 110, url: https://github.com/david-garcia-garcia/traefik-geoblock/pull/110 }

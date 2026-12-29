@@ -632,6 +632,20 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
         }
     }
 
+    Context "HTTP lookup source" {
+        It "Should prefer the higher-priority HTTP service over the local BIN" {
+            $response = (curl -s -H "X-Real-IP: $($script:TestIPs.US_Google_DNS)" "$script:BaseUrl/httpsource") -join "`n"
+            $response | Should -Match "X-Ipcountry:\s*NZ"
+            $response | Should -Match "X-Geo-City:\s*Wellington"
+        }
+
+        It "Should fall back to the local BIN when the service has no answer" {
+            $response = (curl -s -H "X-Real-IP: $($script:TestIPs.German_IP)" "$script:BaseUrl/httpsource") -join "`n"
+            $response | Should -Match "X-Ipcountry:\s*DE"
+            $response | Should -Match "X-Geo-City:\s*null"
+        }
+    }
+
     Context "MaxMind dummy Country provider" {
         It "Should block dummy CN IP" {
             $headers = @{ "X-Real-IP" = $script:TestIPs.MaxMindDummyCN }
