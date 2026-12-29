@@ -42,7 +42,7 @@ return plugin.ForRoute(next)
 ## Key files
 
 - `plugin.go` — `New`, `bindPlugin`, `pluginKey`
-- `plugin_instance_test.go` — share, miss, reclaim, grace
+- `zzz_plugin_instance_test.go` — share, miss, reclaim, grace
 - `pkg/geoblock/config.go` — Config, Prepare, catalog bind
 - `pkg/geoblock/plugin.go` — NewCore, Plugin, ServeHTTP
 - `pkg/geoblock/route.go` — Route, ForRoute

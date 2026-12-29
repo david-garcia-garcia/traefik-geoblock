@@ -105,7 +105,7 @@ To block as well, change the mode and add a list:
 
 Your application receives the new headers. To see them without touching it, keep them in the [Traefik access log](enrichment.md#access-logs-and-dashboards).
 
-- The country is `PRIVATE`: Traefik sees the address of your proxy, not the visitor's. Read [Find the real client IP](client-ip.md).
+- The country is `PRIVATE`: the plugin finds the address of your proxy and not the visitor's, or no address at all. Read [Find the real client IP](client-ip.md).
 - The country is `XX`: no source knows that public address.
 - Every request gets 403: look for the reason with [`logStatusDetailHeader`](decision-reasons.md).
 

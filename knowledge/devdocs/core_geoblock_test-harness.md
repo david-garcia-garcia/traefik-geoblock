@@ -20,9 +20,9 @@ Unit and bench tests live next to the owner package. Traefik behavior is proven 
 
 ## How to use
 
-- Change `pkg/geoblock` policy or config → add or extend a package test in `pkg/geoblock/zzz_plugin_*_test.go` (config, policy, ipheaders, filters, observe, rightmost untrusted). Shared fixtures stay in `pkg/geoblock/plugin_test.go`.
-- Change instance reclaim (name+config key, grace) → add or extend `plugin_instance_test.go` at module root. That file calls root `New`, not `newTestPlugin`.
-- Change a helper in `pkg/<name>` → add or extend `pkg/<name>/*_test.go`.
+- Change `pkg/geoblock` policy or config → add or extend a package test in `pkg/geoblock/zzz_plugin_*_test.go` (config, policy, ipheaders, filters, observe, rightmost untrusted). Shared fixtures stay in `pkg/geoblock/zzz_plugin_test.go`.
+- Change instance reclaim (name+config key, grace) → add or extend `zzz_plugin_instance_test.go` at module root. That file calls root `New`, not `newTestPlugin`.
+- Change a helper in `pkg/<name>` → add or extend `pkg/<name>/zzz_*_test.go`.
 - Change lookup or `ServeHTTP` cost → run `go test -bench=BenchmarkPlugin -benchmem`. MaxMind benches (`BenchmarkPlugin_*MaxMind`) use dummy IP `81.2.69.142`, not 8.8.8.8. Keep `TestThroughput_*` floors conservative; raise them only after CI samples.
 - Change Traefik-visible behavior (headers, labels, blocking) → add a `whoami-*` service in `docker-compose.yml` with a unique `PathPrefix` and matching plugin labels, then a Pester `Context` / `It` in `scripts/integration-tests.Tests.ps1`. Shared-middleware incarnation + config-change grace is `/reclaima` `/reclaimb` `/reclaimc` and the Pester Context `Shared middleware incarnation and config change`. Enrich then block on one router is `/enrichthenblock` (`geoblock-chain-enrich` then `geoblock-chain-block`). Block with no prior lookup is `/blockonly`.
 - HTTP from Pester: `Invoke-TestRequest`. Access-log asserts: keep the header on the Traefik `accesslog.fields.headers.names.*` command, then `Get-TraefikAccessLogEntries`.
@@ -49,16 +49,16 @@ func TestRequestHeaderEnrich(t *testing.T) {
 ## Key files
 
 - `plugin.go` — Yaegi entrypoints and instance reclaim
-- `plugin_instance_test.go` — root `New` share / miss / reclaim / grace
-- `pkg/geoblock/plugin_test.go` — shared fixtures (`noopHandler`, BIN helpers)
-- `pkg/geoblock/plugin_config_test.go` — `New`, deprecated aliases, auto-update
-- `pkg/geoblock/plugin_policy_test.go` — country / IP / private allow-deny
+- `zzz_plugin_instance_test.go` — root `New` share / miss / reclaim / grace
+- `pkg/geoblock/zzz_plugin_test.go` — shared fixtures (`noopHandler`, BIN helpers)
+- `pkg/geoblock/zzz_plugin_config_test.go` — `New`, config validation, auto-update
+- `pkg/geoblock/zzz_plugin_policy_test.go` — country / IP / private allow-deny
 - `pkg/geoblock/zzz_plugin_ipheaders_test.go` — IP extraction and `ipHeaderStrategy` (`CheckAll` / `CheckFirst` / `CheckFirstNonePrivate`)
 - `pkg/geoblock/zzz_plugin_rightmost_untrusted_test.go` — `RightmostUntrusted` and `trustedProxies`
-- `pkg/geoblock/plugin_filters_test.go` — ignore verbs, include/exclude path regex, bypass headers
-- `pkg/geoblock/plugin_observe_test.go` — `logStatusDetailHeader` and `requestHeaderEnrich`
-- `pkg/geoblock/perf_test.go` — throughput gates and `BenchmarkPlugin_*`
-- `pkg/*/*_test.go` — helper package tests
+- `pkg/geoblock/zzz_plugin_filters_test.go` — ignore verbs, include/exclude path regex, bypass headers
+- `pkg/geoblock/zzz_plugin_observe_test.go` — `logStatusDetailHeader` and `requestHeaderEnrich`
+- `pkg/geoblock/zzz_perf_test.go` — throughput gates and `BenchmarkPlugin_*`
+- `pkg/*/zzz_*_test.go` — helper package tests
 - `docker-compose.yml` — Traefik + whoami routes
 - `scripts/integration-tests.Tests.ps1` — Pester cases
 - `Test-Integration.ps1` — compose up, wait, Pester, teardown

@@ -36,7 +36,7 @@ See [Allow or block](blocking.md).
 
 | Setting | Default | What it does |
 | --- | --- | --- |
-| `allowedCountries`, `blockedCountries` | none | Two-letter ISO 3166-1 codes. |
+| `allowedCountries`, `blockedCountries` | none | Two-letter ISO 3166-1 codes, in uppercase. |
 | `defaultAllow` | `false` | When no country or CIDR rule matches. |
 | `allowPrivate` | `false` | RFC 1918, IPv6 ULA and loopback addresses (country `PRIVATE`). |
 | `allowedIPBlocks`, `blockedIPBlocks` | none | CIDR lists. The more specific range wins. |
@@ -53,7 +53,7 @@ See [Skip rules](blocking.md#skip-rules). The headers are still written.
 | `ignoreVerbs` | none | HTTP methods that are never blocked. |
 | `includedPathsRegex` | none | When set, only matching requests can be blocked. |
 | `excludedPathsRegex` | none | Matching requests are not blocked. |
-| `bypassHeaders` | none | Header name to value. A request that has it is not blocked. |
+| `bypassHeaders` | none | Header name to value. A request that has any of them is not blocked. |
 
 ## When a lookup fails
 
@@ -117,8 +117,8 @@ http:
             - RU
             - CN
 
-          allowedIPBlocks:
-            - "10.0.0.0/8"
+          allowedIPBlocks:           # private ranges follow allowPrivate, not this list
+            - "198.51.100.0/24"
             - "2001:db8::/32"
           blockedIPBlocks:
             - "203.0.113.0/24"
@@ -148,14 +148,16 @@ http:
           countryHeader: X-IPCountry
           requestHeaderEnrich:
             X-Geo-Country: country
-            X-Geo-City: city
-            X-Geo-Asn: asn
+            X-Geo-Country-Name: country_name
           logStatusDetailHeader: X-Geoblock-Decision
 
           databaseAutoUpdateDir: "/data/geoblock"
           databaseSources:
-            default_ip2location:
-              enabled: true
+            default_ip2location:     # a reserved key replaces the built-in row
+              url: "https://download.ip2location.com/lite/IP2LOCATION-LITE-DB1.IPV6.BIN.ZIP"
+              databaseType: bin
+              defaultFile: IP2LOCATION-LITE-DB1.IPV6.BIN
+              fieldsPreconfigured: ip2location_lite
 
           logLevel: info                 # trace | debug | info | warn | error
           logFormat: json                # json | text (default text)

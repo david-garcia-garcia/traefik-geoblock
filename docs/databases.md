@@ -44,7 +44,17 @@ Each enabled row needs `databaseType` (`bin`, `mmdb`, or [`http`](http-lookups.m
 
 ## Built-in sources
 
-Reserved catalog keys are inserted when missing. An operator-defined reserved key is kept.
+Reserved catalog keys are inserted when missing. When you write one yourself, your row replaces the built-in one completely, so `enabled: false` is enough to turn it off, but turning one on needs the whole row:
+
+```yaml
+databaseSources:
+  default_ip2location:
+    enabled: false
+  default_ipinfo:
+    databaseType: mmdb
+    defaultFile: ipinfo_lite.mmdb
+    fieldsPreconfigured: ipinfo_lite
+```
 
 | Key | Inserted as | Type / archive | `fieldsPreconfigured` | Bundled `defaultFile` | URL |
 | --- | --- | --- | --- | --- | --- |
@@ -69,7 +79,7 @@ Token and account downloads are operator rows (any key name). Set `archive` on p
 ![Animated diagram. Three sources are asked by priority and each one fills the fields still empty.](../assets/diagrams/sources.svg)
 
 > [!NOTE]
-> This comes with the release after v1.2.5. With v1.2.5 or earlier, build the plugin from `master`.
+> Available from v1.3.0-beta.1.
 
 Any row accepts an integer `priority`. The highest is consulted first. A later source only fills the fields that are still empty, and is not consulted when it has nothing left to add. Rows with the same priority go in alphabetical order of their key.
 
@@ -79,7 +89,7 @@ An omitted `priority` is `0` for every type, so without it the order is alphabet
 
 ![Animated diagram. The bundled database answers at once while the current one is downloaded, stored and swapped in.](../assets/diagrams/auto-update.svg)
 
-A source with a `url` is checked when the plugin starts and every 24 hours. It is downloaded when there is no dated file yet, or when that file is more than 30 days old. Requests never wait for it.
+A source with a `url` is checked when the plugin starts and every 24 hours. It is downloaded when there is no dated file yet, or when that file is more than 30 days old. The age is that of the data, the date the vendor built it, not the day you downloaded it. Requests never wait for a download.
 
 ## Which file is used
 
@@ -87,11 +97,13 @@ A source with a `url` is checked when the plugin starts and every 24 hours. It i
 
 1. **`databaseAutoUpdateDir`** — newest dated file for that catalog key (`YYYYMMDD_<catalogKey>.BIN` or `.mmdb`) when the dir is set.
 2. **`path` on that source** — if it is an existing file (full path you mounted or copied).
-3. **Bundled database** — `seeds/<defaultFile>` under the plugin install, found via `TRAEFIK_PLUGIN_GEOBLOCK_PATH`. Do not put that relative name in `path`.
+3. **Bundled database** — `seeds/<defaultFile>` under the plugin install, found [where the plugin is installed](quick-start.md#where-the-plugin-finds-its-files). Do not put that relative name in `path`.
 
 A dated file that cannot be read is skipped with a warning, and the fallback is used.
 
-If none of those exist, plugin creation fails. An ASN LITE row may omit both `path` and `defaultFile` (token download only).
+If none of those exist, it depends on the row. With a `url`, or with neither `path` nor `defaultFile`, the plugin starts with a warning and the source fails until a file arrives; if it is your only source, `banIfError` decides meanwhile. Otherwise the middleware does not start.
+
+A `bin` source with a bundled file opens that one first, so Traefik does not wait, and changes to the dated file right after.
 
 Set `databaseAutoUpdateDir` when a bound entry has a URL. Prefer a persistent volume that survives container replace. If the dir is empty, the plugin WARNs and writes dated files under the process temp dir (`traefik-geoblock`). That path is wiped on container replace — do not rely on `/tmp` in production. After a restart with an empty dir the plugin falls back to seed/`path` and downloads again.
 

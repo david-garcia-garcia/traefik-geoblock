@@ -119,10 +119,10 @@ Lookup SHALL visit enabled sources in priority order (`Source priority`). For ea
 - **THEN** Lookup succeeds with an empty country
 
 ### Requirement: Operator preset tables live in docs
-The operator-facing tables of `fieldsPreconfigured` names, vendor packages, and Record keys SHALL live in `docs/fields-preconfigured.md`. That file SHALL list every shipped preset name (including aliases). `README.md` SHALL link to `docs/fields-preconfigured.md` from the `fieldsPreconfigured` section and MUST NOT embed the IP2Location package tables.
+The operator-facing tables of `fieldsPreconfigured` names, vendor packages, and Record keys SHALL live in `docs/fields-preconfigured.md`. That file SHALL list every shipped preset name (including aliases). `docs/databases.md` SHALL link to `docs/fields-preconfigured.md` from its Fields section. `README.md` MUST NOT embed the IP2Location package tables.
 
-#### Scenario: README points at the docs file
-- **WHEN** an operator opens `README.md` at the `fieldsPreconfigured` heading
+#### Scenario: Databases page points at the presets file
+- **WHEN** an operator opens `docs/databases.md` at the Fields heading
 - **THEN** that section links to `docs/fields-preconfigured.md`
 - **AND** that section does not contain the IP2Location DB1–DB26 package table
 

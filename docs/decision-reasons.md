@@ -23,7 +23,8 @@ Format `{action}:{reason}`. These are the values on `X-Geoblock-Decision` (or wh
 | `pass:allowed_ip_block` | CIDR in `allowedIPBlocks` or `allowedIPBlocksDir` | Trusted partner `203.0.113.50` |
 | `pass:allowed_country` | Country is in `allowedCountries` | US when `allowedCountries: ["US"]` |
 | `pass:default_allow` | No rule matched and `defaultAllow` is true | Unknown country, permissive config |
-| `pass:none` | No IP found to evaluate | Misconfigured `ipHeaders` |
+| `pass:error` | No client IP was found and `banIfError` is false | Misconfigured `ipHeaders` |
+| `pass:none` | No address could be read as an IP and `banIfError` is false. Not with `RightmostUntrusted`, where `defaultAllow` decides. | `X-Forwarded-For: unknown` |
 
 **Denied:**
 
@@ -34,6 +35,6 @@ Format `{action}:{reason}`. These are the values on `X-Geoblock-Decision` (or wh
 | `block:blocked_country` | Country is in `blockedCountries` | Request from a blocked region |
 | `block:default_allow` | No rule matched and `defaultAllow` is false | Unknown country, strict config |
 | `block:too_many_ips` | The request has more public client IPs than `http.maxIPsPerRequest`. Only with an `http` source and `CheckAll` or `CheckFirstNonePrivate`. | 50 addresses in `X-Forwarded-For` |
-| `block:error` | Lookup failed, or `countryHeader` is missing/`null` in `block` mode, and `banIfError` is true. A skip reason above wins over a failed lookup. | Database lookup failure |
+| `block:error` | `banIfError` is true, and the lookup failed, there is no client IP, an address is not an IP, or `countryHeader` is missing or `null` in `block` mode. A skip reason above wins over a failed lookup. | Database lookup failure |
 
 To keep the header in the Traefik access log, see [Access logs and dashboards](enrichment.md#access-logs-and-dashboards).

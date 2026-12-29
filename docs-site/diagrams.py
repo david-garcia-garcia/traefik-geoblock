@@ -690,7 +690,7 @@ def update_scenes(film: Film) -> None:
         s.glow("open", "ok")
         s.badge("open", "ok", "20261201")
 
-    with Scene(film, "Restart", "With a persistent volume, a restart opens the newest dated file at once. On a temporary folder it would start again from the bundled copy.") as s:
+    with Scene(film, "Restart", "With a persistent volume, a restart uses the file already downloaded. On a temporary folder it would start over from the bundled copy.") as s:
         s.glow("file", "ok")
         s.badge("file", "ok", "20261201")
         s.at += 0.4

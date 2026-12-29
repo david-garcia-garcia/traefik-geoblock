@@ -37,10 +37,9 @@ http:
             X-Geo-Isp: isp
             X-Geo-Domain: domain
             X-Geo-Asn: asn
-          logStatusDetailHeader: X-Geoblock-Decision
 ```
 
-Every mapped header is written. A missing field is the string `null`. Country on a private IP is `PRIVATE`. A public IP for which no enabled source returns a country is `XX`.
+Every mapped header is written. A missing field is the string `null`. Country on a private IP is `PRIVATE`. A public IP for which no enabled source returns a country is `XX`, and then every other field is `null` too: a source that only knows the ASN needs another one that knows the country.
 
 Which fields are populated depends on the [database](databases.md) you load (country-only LITE vs city/ISP/ASN packages). Map only the keys your file actually has if you want to avoid `null` columns.
 
@@ -78,4 +77,4 @@ accessLog:
         X-Geoblock-Decision: keep
 ```
 
-The backend already received the same request headers. Clients do not.
+`X-Geoblock-Decision` only exists in a mode that blocks, with [`logStatusDetailHeader`](decision-reasons.md) set to that name.
