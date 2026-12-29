@@ -240,7 +240,7 @@ func TestValidateHTTP(t *testing.T) {
 	}
 }
 
-// Response shapes of the providers in the README table, with the fields it tells operators to use.
+// Response shapes of the providers in docs/http-lookups.md, with the fields it tells operators to use.
 func TestHTTPSource_ReadmeProviders(t *testing.T) {
 	country := func(path string) FieldMap { return FieldMap{path: {Key: dbprovider.MetaCountry}} }
 	place := func(countryPath, regionPath, cityPath string) FieldMap {

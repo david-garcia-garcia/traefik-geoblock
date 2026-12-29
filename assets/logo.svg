@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Traefik Geoblock">
+  <defs><radialGradient id="logo-bg" cx=".5" cy=".4" r=".75"><stop offset="0" stop-color="#115e59"/><stop offset="1" stop-color="#071d21"/></radialGradient></defs>
+  <style>
+    @media (prefers-reduced-motion: no-preference) { .logo-spin { animation: logo-spin 6s cubic-bezier(.37,0,.63,1) infinite alternate } .logo-pulse { animation: logo-pulse 2.4s ease-out infinite } }
+    @media (prefers-reduced-motion: reduce) { .logo-spin:nth-of-type(2) { transform: scaleX(.6) } .logo-spin:nth-of-type(3) { transform: scaleX(.25) } .logo-pulse { opacity: 0 } }
+    @keyframes logo-spin { from { transform: scaleX(1) } to { transform: scaleX(-1) } }
+    @keyframes logo-pulse { from { transform: scale(.3); opacity: .9 } to { transform: scale(1.5); opacity: 0 } }
+  </style>
+  <rect width="512" height="512" rx="112" fill="url(#logo-bg)"/>
+  <g transform="translate(256 270)"><g fill="none" stroke="#5eead4" stroke-opacity=".55" stroke-width="5"><circle r="150" stroke-opacity="1" stroke-width="9"/><path d="M-120 -90H120"/><path d="M-143.091 -45H143.091"/><path d="M-150 0H150"/><path d="M-143.091 45H143.091"/><path d="M-120 90H120"/><ellipse class="logo-spin" style="animation-delay:-0.0s" rx="150" ry="150" vector-effect="non-scaling-stroke"/><ellipse class="logo-spin" style="animation-delay:-1.5s" rx="150" ry="150" vector-effect="non-scaling-stroke"/><ellipse class="logo-spin" style="animation-delay:-3.0s" rx="150" ry="150" vector-effect="non-scaling-stroke"/><ellipse class="logo-spin" style="animation-delay:-4.5s" rx="150" ry="150" vector-effect="non-scaling-stroke"/></g><g transform="translate(48 -28)"><circle class="logo-pulse" r="60" fill="none" stroke="#fbbf24" stroke-width="8"/><path d="M0 0C-40 -52 -58 -76 -58 -106a58 58 0 0 1 116 0C58 -76 40 -52 0 0Z" fill="#fbbf24"/><circle cy="-104" r="22" fill="#0b2f33"/></g></g>
+</svg>

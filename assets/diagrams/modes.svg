@@ -1,0 +1,160 @@
+<svg class="mod" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 470" width="1120" height="470" role="img" aria-labelledby="mod-t mod-d" data-scenes="[{&quot;label&quot;:&quot;One lookup&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;One shared middleware does the lookup and writes the country. Each route adds a small middleware with its own list.&quot;},{&quot;label&quot;:&quot;Another route&quot;,&quot;at&quot;:6.98,&quot;caption&quot;:&quot;The same visitor on another route: same lookup, same header, a different list. Here the country is not on it.&quot;},{&quot;label&quot;:&quot;Wrong order&quot;,&quot;at&quot;:13.67,&quot;caption&quot;:&quot;A block middleware does not look anything up. If it runs before enrich, the country is missing and banIfError blocks the request.&quot;}]">
+<title id="mod-t">One shared enrich middleware and one block middleware per route</title>
+<desc id="mod-d">One shared middleware does the lookup and writes the country. Each route adds a small middleware with its own list. The same visitor on another route: same lookup, same header, a different list. Here the country is not on it. A block middleware does not look anything up. If it runs before enrich, the country is missing and banIfError blocks the request.</desc>
+<style>
+.mod{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#0f172a;--a-muted:#56637a;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#0f766e;--a-plugin:#ecfdf5;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#2563eb;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.mod{--a-bg:#111a22;--a-frame:#17232d;--a-border:#334656;--a-node:#1f2e3a;--a-text:#e6f1f5;--a-muted:#a3b4c2;--a-edge:#678093;--a-on:#0c141a;--a-main:#5eead4;--a-plugin:#12302f;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#93c5fd}}
+[data-md-color-scheme=default] .mod{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#0f172a;--a-muted:#56637a;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#0f766e;--a-plugin:#ecfdf5;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#2563eb}
+[data-md-color-scheme=slate] .mod{--a-bg:#111a22;--a-frame:#17232d;--a-border:#334656;--a-node:#1f2e3a;--a-text:#e6f1f5;--a-muted:#a3b4c2;--a-edge:#678093;--a-on:#0c141a;--a-main:#5eead4;--a-plugin:#12302f;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#93c5fd}
+.mod-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.mod-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.mod-frame.mod-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.mod-title{fill:var(--a-muted);font-size:13px;font-weight:600}.mod-title.mod-plugin{fill:var(--a-main)}
+.mod-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.mod-node.mod-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.mod-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.mod-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.mod-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.mod-edge.mod-call{stroke-dasharray:5 4}
+.mod-edge.mod-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.mod-edge.mod-decision{stroke:var(--a-bad);stroke-width:2}
+.mod-label{fill:var(--a-muted);font-size:12.5px}
+.mod-label.mod-log{fill:var(--a-log);font-weight:600}.mod-label.mod-decision{fill:var(--a-bad);font-weight:600}
+.mod-head-edge{fill:var(--a-edge)}.mod-head-log{fill:var(--a-log)}.mod-head-decision{fill:var(--a-bad)}
+.mod-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.mod-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.mod-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.mod-glow{fill-opacity:.13;stroke-width:3}.mod-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.mod-glow.mod-ok,.mod-dot.mod-ok{fill:var(--a-ok)}.mod-glow.mod-ok,.mod-trail.mod-ok{stroke:var(--a-ok)}
+.mod-glow.mod-bad,.mod-dot.mod-bad{fill:var(--a-bad)}.mod-glow.mod-bad,.mod-trail.mod-bad{stroke:var(--a-bad)}
+.mod-glow.mod-log,.mod-dot.mod-log{fill:var(--a-log)}.mod-glow.mod-log,.mod-trail.mod-log{stroke:var(--a-log)}
+.mod-glow.mod-info,.mod-dot.mod-info{fill:var(--a-info)}.mod-glow.mod-info,.mod-trail.mod-info{stroke:var(--a-info)}
+.mod-anim{opacity:0;animation:21.31s linear infinite}.mod-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.mod .mod-anim{animation:none}.mod-still{opacity:1}}
+.mod .mod-0{animation-name:mod-0}@keyframes mod-0{0%{opacity:0}2.299%{opacity:0}2.346%{opacity:1;transform:translate(160px,208px)}3.989%{opacity:1;transform:translate(240px,208px)}4.036%{opacity:0}100%{opacity:0}}
+.mod .mod-1{animation-name:mod-1}@keyframes mod-1{0%{opacity:0}2.299%{opacity:0}2.346%{opacity:0.5;stroke-dashoffset:40}4.81%{opacity:0.5;stroke-dashoffset:-80}4.857%{opacity:0}100%{opacity:0}}
+.mod .mod-2{animation-name:mod-2}@keyframes mod-2{0%{opacity:0}3.942%{opacity:0}3.989%{opacity:1;transform:translate(340px,236px)}5.631%{opacity:1;transform:translate(340px,296px)}5.678%{opacity:0}100%{opacity:0}}
+.mod .mod-3{animation-name:mod-3}@keyframes mod-3{0%{opacity:0}3.942%{opacity:0}3.989%{opacity:0.5;stroke-dashoffset:30}6.453%{opacity:0.5;stroke-dashoffset:-60}6.499%{opacity:0}100%{opacity:0}}
+.mod .mod-4{animation-name:mod-4}@keyframes mod-4{0%{opacity:0}6.054%{opacity:0}6.101%{opacity:1;transform:translate(340px,296px)}7.743%{opacity:1;transform:translate(340px,236px)}7.79%{opacity:0}100%{opacity:0}}
+.mod .mod-5{animation-name:mod-5}@keyframes mod-5{0%{opacity:0}6.054%{opacity:0}6.101%{opacity:0.5;stroke-dashoffset:30}8.564%{opacity:0.5;stroke-dashoffset:-60}8.611%{opacity:0}100%{opacity:0}}
+.mod .mod-6{animation-name:mod-6}@keyframes mod-6{0%{opacity:0}8.635%{opacity:0}8.682%{opacity:1;transform:translate(440px,208px)}9.773%{transform:translate(540px,208px)}10.493%{transform:translate(540px,142px)}11.585%{opacity:1;transform:translate(640px,142px)}11.631%{opacity:0}100%{opacity:0}}
+.mod .mod-7{animation-name:mod-7}@keyframes mod-7{0%{opacity:0}8.635%{opacity:0}8.682%{opacity:0.5;stroke-dashoffset:60}12.239%{opacity:0.5;stroke-dashoffset:-266}12.286%{opacity:0}100%{opacity:0}}
+.mod .mod-8{animation-name:mod-8}@keyframes mod-8{0%{opacity:0}11.538%{opacity:0}11.585%{opacity:1;transform:translate(840px,142px)}13.227%{opacity:1;transform:translate(940px,142px)}13.274%{opacity:0}100%{opacity:0}}
+.mod .mod-9{animation-name:mod-9}@keyframes mod-9{0%{opacity:0}11.538%{opacity:0}11.585%{opacity:0.5;stroke-dashoffset:50}14.048%{opacity:0.5;stroke-dashoffset:-100}14.095%{opacity:0}100%{opacity:0}}
+.mod .mod-10{animation-name:mod-10}@keyframes mod-10{0%{opacity:0}3.754%{opacity:0}4.693%{opacity:1}7.508%{opacity:1}8.447%{opacity:0}100%{opacity:0}}
+.mod .mod-11{animation-name:mod-11}@keyframes mod-11{0%{opacity:0}5.397%{opacity:0}6.335%{opacity:1}31.799%{opacity:1}32.737%{opacity:0}100%{opacity:0}}
+.mod .mod-12{animation-name:mod-12}@keyframes mod-12{0%{opacity:0}7.508%{opacity:0}8.447%{opacity:1}31.799%{opacity:1}32.737%{opacity:0}100%{opacity:0}}
+.mod .mod-13{animation-name:mod-13}@keyframes mod-13{0%{opacity:0}7.508%{opacity:0}8.447%{opacity:1}31.799%{opacity:1}32.737%{opacity:0}100%{opacity:0}}
+.mod .mod-14{animation-name:mod-14}@keyframes mod-14{0%{opacity:0}11.35%{opacity:0}12.288%{opacity:1}31.799%{opacity:1}32.737%{opacity:0}100%{opacity:0}}
+.mod .mod-15{animation-name:mod-15}@keyframes mod-15{0%{opacity:0}12.992%{opacity:0}13.931%{opacity:1}31.799%{opacity:1}32.737%{opacity:0}100%{opacity:0}}
+.mod .mod-16{animation-name:mod-16}@keyframes mod-16{0%{opacity:0}12.992%{opacity:0}13.931%{opacity:1}31.799%{opacity:1}32.737%{opacity:0}100%{opacity:0}}
+.mod .mod-17{animation-name:mod-17}@keyframes mod-17{0%{opacity:0}0.939%{opacity:1}31.799%{opacity:1}32.737%{opacity:0}100%{opacity:0}}
+.mod .mod-18{animation-name:mod-18}@keyframes mod-18{0%{opacity:0}35.037%{opacity:0}35.084%{opacity:1;transform:translate(160px,208px)}36.726%{opacity:1;transform:translate(240px,208px)}36.773%{opacity:0}100%{opacity:0}}
+.mod .mod-19{animation-name:mod-19}@keyframes mod-19{0%{opacity:0}35.037%{opacity:0}35.084%{opacity:0.5;stroke-dashoffset:40}37.547%{opacity:0.5;stroke-dashoffset:-80}37.594%{opacity:0}100%{opacity:0}}
+.mod .mod-20{animation-name:mod-20}@keyframes mod-20{0%{opacity:0}36.679%{opacity:0}36.726%{opacity:1;transform:translate(340px,236px)}38.369%{opacity:1;transform:translate(340px,296px)}38.416%{opacity:0}100%{opacity:0}}
+.mod .mod-21{animation-name:mod-21}@keyframes mod-21{0%{opacity:0}36.679%{opacity:0}36.726%{opacity:0.5;stroke-dashoffset:30}39.19%{opacity:0.5;stroke-dashoffset:-60}39.237%{opacity:0}100%{opacity:0}}
+.mod .mod-22{animation-name:mod-22}@keyframes mod-22{0%{opacity:0}38.791%{opacity:0}38.838%{opacity:1;transform:translate(340px,296px)}40.48%{opacity:1;transform:translate(340px,236px)}40.527%{opacity:0}100%{opacity:0}}
+.mod .mod-23{animation-name:mod-23}@keyframes mod-23{0%{opacity:0}38.791%{opacity:0}38.838%{opacity:0.5;stroke-dashoffset:30}41.302%{opacity:0.5;stroke-dashoffset:-60}41.349%{opacity:0}100%{opacity:0}}
+.mod .mod-24{animation-name:mod-24}@keyframes mod-24{0%{opacity:0}41.372%{opacity:0}41.419%{opacity:1;transform:translate(440px,208px)}42.51%{transform:translate(540px,208px)}43.231%{transform:translate(540px,274px)}44.322%{opacity:1;transform:translate(640px,274px)}44.369%{opacity:0}100%{opacity:0}}
+.mod .mod-25{animation-name:mod-25}@keyframes mod-25{0%{opacity:0}41.372%{opacity:0}41.419%{opacity:0.5;stroke-dashoffset:60}44.977%{opacity:0.5;stroke-dashoffset:-266}45.024%{opacity:0}100%{opacity:0}}
+.mod .mod-26{animation-name:mod-26}@keyframes mod-26{0%{opacity:0}45.214%{opacity:0}45.26%{opacity:1;transform:translate(640px,274px)}46.352%{transform:translate(540px,274px)}47.072%{transform:translate(540px,208px)}48.163%{opacity:1;transform:translate(440px,208px)}48.21%{opacity:0}100%{opacity:0}}
+.mod .mod-27{animation-name:mod-27}@keyframes mod-27{0%{opacity:0}45.214%{opacity:0}45.26%{opacity:0.5;stroke-dashoffset:60}48.818%{opacity:0.5;stroke-dashoffset:-266}48.865%{opacity:0}100%{opacity:0}}
+.mod .mod-28{animation-name:mod-28}@keyframes mod-28{0%{opacity:0}48.117%{opacity:0}48.163%{opacity:1;transform:translate(240px,208px)}49.806%{opacity:1;transform:translate(160px,208px)}49.853%{opacity:0}100%{opacity:0}}
+.mod .mod-29{animation-name:mod-29}@keyframes mod-29{0%{opacity:0}48.117%{opacity:0}48.163%{opacity:0.5;stroke-dashoffset:40}50.627%{opacity:0.5;stroke-dashoffset:-80}50.674%{opacity:0}100%{opacity:0}}
+.mod .mod-30{animation-name:mod-30}@keyframes mod-30{0%{opacity:0}36.492%{opacity:0}37.43%{opacity:1}40.246%{opacity:1}41.184%{opacity:0}100%{opacity:0}}
+.mod .mod-31{animation-name:mod-31}@keyframes mod-31{0%{opacity:0}38.134%{opacity:0}39.073%{opacity:1}63.196%{opacity:1}64.134%{opacity:0}100%{opacity:0}}
+.mod .mod-32{animation-name:mod-32}@keyframes mod-32{0%{opacity:0}40.246%{opacity:0}41.184%{opacity:1}63.196%{opacity:1}64.134%{opacity:0}100%{opacity:0}}
+.mod .mod-33{animation-name:mod-33}@keyframes mod-33{0%{opacity:0}40.246%{opacity:0}41.184%{opacity:1}63.196%{opacity:1}64.134%{opacity:0}100%{opacity:0}}
+.mod .mod-34{animation-name:mod-34}@keyframes mod-34{0%{opacity:0}44.087%{opacity:0}45.026%{opacity:1}63.196%{opacity:1}64.134%{opacity:0}100%{opacity:0}}
+.mod .mod-35{animation-name:mod-35}@keyframes mod-35{0%{opacity:0}44.087%{opacity:0}45.026%{opacity:1}63.196%{opacity:1}64.134%{opacity:0}100%{opacity:0}}
+.mod .mod-36{animation-name:mod-36}@keyframes mod-36{0%{opacity:0}49.571%{opacity:0}50.51%{opacity:1}63.196%{opacity:1}64.134%{opacity:0}100%{opacity:0}}
+.mod .mod-37{animation-name:mod-37}@keyframes mod-37{0%{opacity:0}32.737%{opacity:0}33.676%{opacity:1}63.196%{opacity:1}64.134%{opacity:0}100%{opacity:0}}
+.mod .mod-38{animation-name:mod-38}@keyframes mod-38{0%{opacity:0}66.434%{opacity:0}66.48%{opacity:1;transform:translate(160px,208px)}66.808%{transform:translate(190px,208px)}68.096%{transform:translate(190px,90px)}72.57%{transform:translate(600px,90px)}73.138%{transform:translate(600px,142px)}73.574%{opacity:1;transform:translate(640px,142px)}73.621%{opacity:0}100%{opacity:0}}
+.mod .mod-39{animation-name:mod-39}@keyframes mod-39{0%{opacity:0}66.434%{opacity:0}66.48%{opacity:0.5;stroke-dashoffset:60}74.229%{opacity:0.5;stroke-dashoffset:-650}74.276%{opacity:0}100%{opacity:0}}
+.mod .mod-40{animation-name:mod-40}@keyframes mod-40{0%{opacity:0}75.404%{opacity:0}75.451%{opacity:1;transform:translate(640px,142px)}75.888%{transform:translate(600px,142px)}76.455%{transform:translate(600px,90px)}80.93%{transform:translate(190px,90px)}82.217%{transform:translate(190px,208px)}82.545%{opacity:1;transform:translate(160px,208px)}82.592%{opacity:0}100%{opacity:0}}
+.mod .mod-41{animation-name:mod-41}@keyframes mod-41{0%{opacity:0}75.404%{opacity:0}75.451%{opacity:0.5;stroke-dashoffset:60}83.2%{opacity:0.5;stroke-dashoffset:-650}83.247%{opacity:0}100%{opacity:0}}
+.mod .mod-42{animation-name:mod-42}@keyframes mod-42{0%{opacity:0}73.339%{opacity:0}74.278%{opacity:1}99.061%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mod .mod-43{animation-name:mod-43}@keyframes mod-43{0%{opacity:0}73.339%{opacity:0}74.278%{opacity:1}99.061%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mod .mod-44{animation-name:mod-44}@keyframes mod-44{0%{opacity:0}82.31%{opacity:0}83.249%{opacity:1}99.061%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.mod .mod-45{animation-name:mod-45}@keyframes mod-45{0%{opacity:0}64.134%{opacity:0}65.073%{opacity:1}99.061%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="mod-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mod-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="mod-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mod-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="mod-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="mod-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="mod-bg" x="0.5" y="0.5" width="1119" height="469" rx="14"/>
+<rect class="mod-frame mod-plugin" x="210" y="60" width="660" height="310" rx="14"/>
+<text class="mod-title mod-plugin" x="226" y="82">Traefik, with three middlewares of this plugin</text>
+<path class="mod-edge mod-request" d="M160 208L240 208" marker-end="url(#mod-edge)"/>
+<path class="mod-edge mod-call" d="M340 236L340 296" marker-start="url(#mod-edge)" marker-end="url(#mod-edge)"/>
+<path class="mod-edge mod-request" d="M440 208L528 208Q540 208 540 196L540 154Q540 142 552 142L640 142" marker-end="url(#mod-edge)"/>
+<path class="mod-edge mod-request" d="M440 208L528 208Q540 208 540 220L540 262Q540 274 552 274L640 274" marker-end="url(#mod-edge)"/>
+<path class="mod-edge mod-request" d="M840 142L940 142" marker-end="url(#mod-edge)"/>
+<path class="mod-edge mod-request" d="M840 274L940 274" marker-end="url(#mod-edge)"/>
+<text class="mod-label" x="448" y="198" text-anchor="start">X-IPCountry</text>
+<path class="mod-trail mod-info mod-anim mod-1" d="M160 208L240 208" pathLength="80" stroke-dasharray="40 160"/>
+<path class="mod-trail mod-info mod-anim mod-3" d="M340 236L340 296" pathLength="60" stroke-dasharray="30 120"/>
+<path class="mod-trail mod-ok mod-anim mod-5" d="M340 296L340 236" pathLength="60" stroke-dasharray="30 120"/>
+<path class="mod-trail mod-info mod-anim mod-7" d="M440 208L528 208Q540 208 540 196L540 154Q540 142 552 142L640 142" pathLength="266" stroke-dasharray="60 532"/>
+<path class="mod-trail mod-ok mod-anim mod-9" d="M840 142L940 142" pathLength="100" stroke-dasharray="50 200"/>
+<path class="mod-trail mod-info mod-anim mod-19" d="M160 208L240 208" pathLength="80" stroke-dasharray="40 160"/>
+<path class="mod-trail mod-info mod-anim mod-21" d="M340 236L340 296" pathLength="60" stroke-dasharray="30 120"/>
+<path class="mod-trail mod-ok mod-anim mod-23" d="M340 296L340 236" pathLength="60" stroke-dasharray="30 120"/>
+<path class="mod-trail mod-info mod-anim mod-25" d="M440 208L528 208Q540 208 540 220L540 262Q540 274 552 274L640 274" pathLength="266" stroke-dasharray="60 532"/>
+<path class="mod-trail mod-bad mod-anim mod-27" d="M640 274L552 274Q540 274 540 262L540 220Q540 208 528 208L440 208" pathLength="266" stroke-dasharray="60 532"/>
+<path class="mod-trail mod-bad mod-anim mod-29" d="M240 208L160 208" pathLength="80" stroke-dasharray="40 160"/>
+<path class="mod-trail mod-info mod-anim mod-39" d="M160 208L178 208Q190 208 190 196L190 102Q190 90 202 90L588 90Q600 90 600 102L600 130Q600 142 612 142L640 142" pathLength="650" stroke-dasharray="60 1300"/>
+<path class="mod-trail mod-bad mod-anim mod-41" d="M640 142L612 142Q600 142 600 130L600 102Q600 90 588 90L202 90Q190 90 190 102L190 196Q190 208 178 208L160 208" pathLength="650" stroke-dasharray="60 1300"/>
+<rect class="mod-node" x="20" y="180" width="140" height="56" rx="10"/>
+<text class="mod-name" x="90" y="205">Visitor</text>
+<text class="mod-sub" x="90" y="222">from the US</text>
+<rect class="mod-node" x="240" y="180" width="200" height="56" rx="10"/>
+<text class="mod-name" x="340" y="205">geo-enrich</text>
+<text class="mod-sub" x="340" y="222">mode: enrich</text>
+<rect class="mod-node" x="240" y="296" width="200" height="52" rx="10"/>
+<text class="mod-name" x="340" y="319">GeoIP database</text>
+<text class="mod-sub" x="340" y="336">opened once</text>
+<rect class="mod-node" x="640" y="114" width="200" height="56" rx="10"/>
+<text class="mod-name" x="740" y="139">geo-block-us</text>
+<text class="mod-sub" x="740" y="156">allowedCountries: US</text>
+<rect class="mod-node" x="640" y="246" width="200" height="56" rx="10"/>
+<text class="mod-name" x="740" y="271">geo-block-eu</text>
+<text class="mod-sub" x="740" y="288">allowedCountries: DE, FR</text>
+<rect class="mod-node" x="940" y="114" width="160" height="56" rx="10"/>
+<text class="mod-name" x="1020" y="139">shop.example</text>
+<text class="mod-sub" x="1020" y="156">first route</text>
+<rect class="mod-node" x="940" y="246" width="160" height="56" rx="10"/>
+<text class="mod-name" x="1020" y="271">admin.example</text>
+<text class="mod-sub" x="1020" y="288">second route</text>
+<circle class="mod-dot mod-info mod-anim mod-0" r="6.5"/>
+<circle class="mod-dot mod-info mod-anim mod-2" r="6.5"/>
+<circle class="mod-dot mod-ok mod-anim mod-4" r="6.5"/>
+<circle class="mod-dot mod-info mod-anim mod-6" r="6.5"/>
+<circle class="mod-dot mod-ok mod-anim mod-8" r="6.5"/>
+<rect class="mod-glow mod-info mod-anim mod-10" x="240" y="180" width="200" height="56" rx="10"/>
+<rect class="mod-glow mod-ok mod-anim mod-11" x="240" y="296" width="200" height="52" rx="10"/>
+<rect class="mod-glow mod-ok mod-anim mod-12" x="240" y="180" width="200" height="56" rx="10"/>
+<rect class="mod-glow mod-ok mod-anim mod-14" x="640" y="114" width="200" height="56" rx="10"/>
+<rect class="mod-glow mod-ok mod-anim mod-15" x="940" y="114" width="160" height="56" rx="10"/>
+<text class="mod-caption mod-anim mod-17"><tspan x="560" y="425">One shared middleware does the lookup and writes the country.</tspan><tspan x="560" y="447">Each route adds a small middleware with its own list.</tspan></text>
+<circle class="mod-dot mod-info mod-anim mod-18" r="6.5"/>
+<circle class="mod-dot mod-info mod-anim mod-20" r="6.5"/>
+<circle class="mod-dot mod-ok mod-anim mod-22" r="6.5"/>
+<circle class="mod-dot mod-info mod-anim mod-24" r="6.5"/>
+<circle class="mod-dot mod-bad mod-anim mod-26" r="6.5"/>
+<circle class="mod-dot mod-bad mod-anim mod-28" r="6.5"/>
+<rect class="mod-glow mod-info mod-anim mod-30" x="240" y="180" width="200" height="56" rx="10"/>
+<rect class="mod-glow mod-ok mod-anim mod-31" x="240" y="296" width="200" height="52" rx="10"/>
+<rect class="mod-glow mod-ok mod-anim mod-32" x="240" y="180" width="200" height="56" rx="10"/>
+<rect class="mod-glow mod-bad mod-anim mod-34" x="640" y="246" width="200" height="56" rx="10"/>
+<text class="mod-caption mod-anim mod-37"><tspan x="560" y="425">The same visitor on another route: same lookup, same</tspan><tspan x="560" y="447">header, a different list. Here the country is not on it.</tspan></text>
+<circle class="mod-dot mod-info mod-anim mod-38" r="6.5"/>
+<circle class="mod-dot mod-bad mod-anim mod-40" r="6.5"/>
+<rect class="mod-glow mod-bad mod-anim mod-42" x="640" y="114" width="200" height="56" rx="10"/>
+<text class="mod-caption mod-anim mod-45"><tspan x="560" y="425">A block middleware does not look anything up. If it runs before</tspan><tspan x="560" y="447">enrich, the country is missing and banIfError blocks the request.</tspan></text>
+<g class="mod-anim mod-13"><rect class="mod-dot mod-ok" x="287" y="160" width="106" height="24" rx="12"/><text class="mod-badge" x="340" y="177">country: US</text></g>
+<g class="mod-anim mod-16"><rect class="mod-dot mod-ok" x="999" y="94" width="42" height="24" rx="12"/><text class="mod-badge" x="1020" y="111">200</text></g>
+<g class="mod-anim mod-33"><rect class="mod-dot mod-ok" x="287" y="160" width="106" height="24" rx="12"/><text class="mod-badge" x="340" y="177">country: US</text></g>
+<g class="mod-anim mod-35"><rect class="mod-dot mod-bad" x="719" y="226" width="42" height="24" rx="12"/><text class="mod-badge" x="740" y="243">403</text></g>
+<g class="mod-anim mod-36"><rect class="mod-dot mod-bad" x="69" y="160" width="42" height="24" rx="12"/><text class="mod-badge" x="90" y="177">403</text></g>
+<g class="mod-anim mod-43"><rect class="mod-dot mod-bad" x="663" y="94" width="154" height="24" rx="12"/><text class="mod-badge" x="740" y="111">no country header</text></g>
+<g class="mod-anim mod-44"><rect class="mod-dot mod-bad" x="69" y="160" width="42" height="24" rx="12"/><text class="mod-badge" x="90" y="177">403</text></g>
+<text class="mod-caption mod-still"><tspan x="560" y="425">The enrich middleware looks up the country once. Each block</tspan><tspan x="560" y="447">middleware reads that header and applies its own list.</tspan></text>
+</svg>

@@ -1,0 +1,266 @@
+/* Colors */
+:root,
+[data-md-color-scheme="default"] {
+  --md-primary-fg-color: #0f766e;
+  --md-primary-fg-color--light: #14b8a6;
+  --md-primary-fg-color--dark: #115e59;
+  --md-accent-fg-color: #0d9488;
+  --md-typeset-a-color: #0f766e;
+  --hero-from: #ecfdf5;
+  --hero-to: #f8fafc;
+  --card-border: #e2e8f0;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #2dd4bf;
+  --md-primary-fg-color--light: #5eead4;
+  --md-primary-fg-color--dark: #14b8a6;
+  --md-accent-fg-color: #5eead4;
+  --md-typeset-a-color: #5eead4;
+  --hero-from: #0b2f33;
+  --hero-to: transparent;
+  --card-border: #334155;
+}
+
+/* Links read as links without underlining every one */
+.md-typeset a {
+  text-decoration: none;
+}
+.md-typeset a:hover {
+  text-decoration: underline;
+}
+
+/* Right-hand outline: setting names without code boxes, long ones wrapped */
+.md-nav--secondary .md-nav__link code {
+  background: none;
+  padding: 0;
+  font-size: 0.85em;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* Setting headings in the configuration reference */
+.md-typeset h4 code {
+  font-size: 0.95em;
+  padding: 0.1em 0.45em;
+}
+
+/* Tables use the full width */
+.md-typeset__table {
+  display: block;
+}
+.md-typeset__table table:not([class]) {
+  display: table;
+  width: 100%;
+}
+
+/* Landing page */
+.hero {
+  margin: 0 0 2.5rem;
+  padding: 3rem 2.5rem;
+  border-radius: 1rem;
+  background: linear-gradient(160deg, var(--hero-from), var(--hero-to));
+  border: 1px solid var(--card-border);
+}
+.md-typeset .hero__logo {
+  float: right;
+  width: 10rem;
+  height: auto;
+  margin: 0 0 1rem 2rem;
+}
+@media screen and (max-width: 44.9375em) {
+  .md-typeset .hero__logo {
+    float: none;
+    display: block;
+    width: 6rem;
+    margin: 0 0 1.2rem;
+  }
+}
+.md-typeset .hero h1 {
+  margin: 0 0 1rem;
+  font-size: 2.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--md-typeset-color);
+}
+.md-typeset .hero__eyebrow {
+  margin: 0 0 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--md-primary-fg-color);
+}
+.md-typeset .hero__lead {
+  max-width: 44rem;
+  margin: 0 0 1.8rem;
+  font-size: 1.05rem;
+  line-height: 1.6;
+  color: var(--md-default-fg-color--light);
+}
+.md-typeset .hero__actions p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+}
+.md-typeset .hero__actions .md-button {
+  margin: 0;
+}
+
+.md-typeset .grid.cards > ul > li {
+  border-color: var(--card-border);
+  border-radius: 0.75rem;
+}
+.md-typeset .grid.cards > ul > li:hover {
+  border-color: var(--md-primary-fg-color--light);
+}
+.md-typeset .grid.cards .lg {
+  color: var(--md-primary-fg-color);
+  width: 1.4em;
+  height: 1.4em;
+  vertical-align: -0.3em;
+  margin-right: 0.3em;
+}
+@media screen and (min-width: 60em) {
+  .md-typeset .grid.cards.next {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.md-typeset .grid.cards hr {
+  margin: 0.6rem 0;
+}
+
+/* Component cards: two wide columns, the setting and link lined up at the bottom */
+.md-typeset .section-lead {
+  max-width: 44rem;
+  color: var(--md-default-fg-color--light);
+}
+.md-typeset .grid.cards.components {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+.md-typeset .grid.cards.components > ul > li {
+  display: flex;
+  flex-direction: column;
+  padding: 1.2rem 1.4rem;
+}
+.md-typeset .grid.cards.components > ul > li > p:first-child {
+  font-size: 0.95rem;
+}
+.md-typeset .grid.cards.components > ul > li > hr {
+  width: 100%;
+}
+.md-typeset .grid.cards.components .component__setting {
+  margin: auto 0 0;
+  padding-top: 0.6rem;
+  font-size: 0.7rem;
+  color: var(--md-default-fg-color--light);
+}
+.md-typeset .grid.cards.components > ul > li > p:last-child {
+  margin: 0.5rem 0 0;
+}
+.md-typeset .pills {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+.md-typeset .pills span {
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--card-border);
+  border-radius: 1rem;
+  font-size: 0.7rem;
+}
+
+@media screen and (max-width: 44.9375em) {
+  .hero {
+    padding: 2rem 1.25rem;
+  }
+  .md-typeset .hero h1 {
+    font-size: 2rem;
+  }
+}
+
+/* A setting name in a table stays on one line. */
+.md-typeset table a code {
+  white-space: nowrap;
+}
+
+/* Animated diagram (javascripts/diagram.js) */
+.diagram {
+  margin: 1.5em 0;
+}
+.diagram__view {
+  overflow-x: auto;
+}
+.diagram__view > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.diagram__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.7rem;
+}
+.md-typeset .diagram__scene,
+.md-typeset .diagram__icon {
+  border: 1px solid var(--card-border);
+  border-radius: 1rem;
+  color: var(--md-default-fg-color);
+  cursor: pointer;
+}
+.md-typeset .diagram__scene {
+  padding: 0.2rem 0.7rem;
+  font-size: 0.7rem;
+  background: linear-gradient(var(--hero-from), var(--hero-from)) no-repeat 0 / calc(var(--progress, 0) * 100%) 100%;
+}
+.md-typeset .diagram__scene[aria-current] {
+  border-color: var(--md-primary-fg-color);
+  font-weight: 600;
+}
+.md-typeset .diagram__icon {
+  display: inline-flex;
+  padding: 0.25rem;
+}
+.diagram__icon svg {
+  width: 0.9rem;
+  height: 0.9rem;
+  fill: currentcolor;
+}
+.diagram__full {
+  margin-left: auto;
+}
+/* The drawing has its own caption; this one is for small screens, where the drawing scrolls. */
+.md-typeset .diagram__caption {
+  display: none;
+  min-height: 5em;
+  margin: 0.7rem 0 0;
+  font-size: 0.75rem;
+}
+@media screen and (max-width: 59.9375em) {
+  .md-typeset .diagram__caption {
+    display: block;
+  }
+}
+.diagram:fullscreen {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: 0;
+  padding: 1rem;
+  background: var(--md-default-bg-color);
+}
+.diagram:fullscreen .diagram__view > svg {
+  max-height: calc(100vh - 5rem);
+}
+
+/* Room for a diagram between the menu and the outline. */
+@media screen and (min-width: 76.25em) {
+  .md-grid {
+    max-width: 76rem;
+  }
+}

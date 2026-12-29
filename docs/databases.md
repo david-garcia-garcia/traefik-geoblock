@@ -1,0 +1,139 @@
+[Documentation](README.md) › Databases
+
+# Databases
+
+The plugin answers from local GeoIP files. A free country database is included; add another vendor when you need city, provider or ASN.
+
+Lookups are local by default, with no outbound call on the request path. Only an [`http` source](http-lookups.md) calls an external service. Enable **auto-update** and point `databaseAutoUpdateDir` at a persistent volume so the file stays current and hot-swaps without restarting Traefik.
+
+## Choose your sources
+
+An empty catalog opens the bundled IP2Location LITE country database (`default_ip2location`). Enable another source and set `default_ip2location.enabled: false` if you do not want both. Several enabled rows are consulted in [`priority`](#source-priority) order, and the first non-empty value of each field wins.
+
+```yaml
+databaseAutoUpdateDir: "/data/geoblock"
+databaseSources:
+  default_ip2location:
+    enabled: false
+  litezip:
+    url: "https://download.ip2location.com/lite/IP2LOCATION-LITE-DB1.IPV6.BIN.ZIP"
+    databaseType: bin
+    archive: zip
+    defaultFile: IP2LOCATION-LITE-DB1.IPV6.BIN
+    fieldsPreconfigured: ip2location_lite
+  # paid:
+  #   url: "https://www.ip2location.com/download?token=YOUR_TOKEN&file=DB8BINIPV6"
+  #   databaseType: bin
+  #   archive: zip
+  #   fieldsPreconfigured: ip2location_db8
+  # lite:
+  #   url: "https://ipinfo.io/data/ipinfo_lite.mmdb?token=YOUR_TOKEN"
+  #   databaseType: mmdb
+  #   archive: none
+  #   fieldsPreconfigured: ipinfo_lite
+  # geolite:
+  #   url: "https://download.maxmind.com/geoip/databases/GeoLite2-Country/download?suffix=tar.gz"
+  #   databaseType: mmdb
+  #   archive: tar.gz
+  #   fieldsPreconfigured: maxmind_country
+  #   headers:
+  #     Authorization: "Basic YOUR_BASE64_ACCOUNTID_LICENSEKEY"
+```
+
+Each enabled row needs `databaseType` (`bin`, `mmdb`, or [`http`](http-lookups.md)) and either `fieldsPreconfigured` or a `fields` map — not both. Token and permalink URLs with no file extension need `archive` (`zip`, `tar.gz`, or `none`).
+
+## Built-in sources
+
+Reserved catalog keys are inserted when missing. An operator-defined reserved key is kept.
+
+| Key | Inserted as | Type / archive | `fieldsPreconfigured` | Bundled `defaultFile` | URL |
+| --- | --- | --- | --- | --- | --- |
+| `default_ip2location` | enabled | `bin` / `zip` | `ip2location_lite` | `IP2LOCATION-LITE-DB1.IPV6.BIN` | `https://download.ip2location.com/lite/IP2LOCATION-LITE-DB1.IPV6.BIN.ZIP` |
+| `default_ipinfo` | disabled | `mmdb` | `ipinfo_lite` | `ipinfo_lite.mmdb` | add `https://ipinfo.io/data/ipinfo_lite.mmdb?token=YOUR_TOKEN` to keep current |
+| `default_maxmind` | disabled | `mmdb` | `maxmind_country` | `GeoIP2-Country-Test.mmdb` (official dummy Country fixture) | official GeoLite: operator row below |
+| `default_geolite` | disabled | `mmdb` / `none` | `maxmind_country` | | unofficial `https://github.com/P3TERX/GeoLite.mmdb/raw/download/GeoLite2-Country.mmdb` |
+
+## Vendor downloads
+
+Token and account downloads are operator rows (any key name). Set `archive` on permalinks that have no path extension.
+
+| Example key | Type / archive | `fieldsPreconfigured` | URL |
+| --- | --- | --- | --- |
+| `paid` | `bin` / `zip` | `ip2location_db8` | `https://www.ip2location.com/download?token=YOUR_TOKEN&file=DB8BINIPV6` |
+| `asnlite` | `bin` / `zip` | `ip2location_asn` | `https://www.ip2location.com/download?token=YOUR_TOKEN&file=DBASNLITEBINIPV6` |
+| `lite` | `mmdb` / `none` | `ipinfo_lite` | `https://ipinfo.io/data/ipinfo_lite.mmdb?token=YOUR_TOKEN` |
+| `geolite` | `mmdb` / `tar.gz` | `maxmind_country` (or `maxmind_city` / `maxmind_asn`) | `https://download.maxmind.com/geoip/databases/GeoLite2-Country/download?suffix=tar.gz` plus `headers.Authorization: Basic …` |
+
+## Source priority
+
+![Animated diagram. Three sources are asked by priority and each one fills the fields still empty.](../assets/diagrams/sources.svg)
+
+> [!NOTE]
+> This comes with the release after v1.2.5. With v1.2.5 or earlier, build the plugin from `master`.
+
+Any row accepts an integer `priority`. The highest is consulted first. A later source only fills the fields that are still empty, and is not consulted when it has nothing left to add. Rows with the same priority go in alphabetical order of their key.
+
+An omitted `priority` is `0` for every type, so without it the order is alphabetical by key. The order in which you write the rows does not matter.
+
+## Automatic updates
+
+![Animated diagram. The bundled database answers at once while the current one is downloaded, stored and swapped in.](../assets/diagrams/auto-update.svg)
+
+A source with a `url` is checked when the plugin starts and every 24 hours. It is downloaded when there is no dated file yet, or when that file is more than 30 days old. Requests never wait for it.
+
+## Which file is used
+
+`databaseSources.<name>.path` is the seed / fallback, not the live copy once a dated file is stored in `databaseAutoUpdateDir`. For each enabled source the plugin picks a file in this order:
+
+1. **`databaseAutoUpdateDir`** — newest dated file for that catalog key (`YYYYMMDD_<catalogKey>.BIN` or `.mmdb`) when the dir is set.
+2. **`path` on that source** — if it is an existing file (full path you mounted or copied).
+3. **Bundled database** — `seeds/<defaultFile>` under the plugin install, found via `TRAEFIK_PLUGIN_GEOBLOCK_PATH`. Do not put that relative name in `path`.
+
+A dated file that cannot be read is skipped with a warning, and the fallback is used.
+
+If none of those exist, plugin creation fails. An ASN LITE row may omit both `path` and `defaultFile` (token download only).
+
+Set `databaseAutoUpdateDir` when a bound entry has a URL. Prefer a persistent volume that survives container replace. If the dir is empty, the plugin WARNs and writes dated files under the process temp dir (`traefik-geoblock`). That path is wiped on container replace — do not rely on `/tmp` in production. After a restart with an empty dir the plugin falls back to seed/`path` and downloads again.
+
+```yaml
+databaseAutoUpdateDir: "/data/geoblock"
+#   volumes:
+#     - geoblock-db:/data/geoblock
+```
+
+## Network access
+
+For automatic updates, allow outbound HTTPS to the vendor you configured:
+
+- `download.ip2location.com` — IP2Location LITE DB1 (no token)
+- `www.ip2location.com` — IP2Location token downloads (paid packages and ASN LITE)
+- `ipinfo.io` — IPinfo Lite MMDB (token; the response redirects to IPinfo’s CDN)
+- `download.maxmind.com` — MaxMind GeoLite2/GeoIP2 permalink (`accountId:licenseKey`; the response redirects)
+
+An empty `databaseSources` still inserts enabled `default_ip2location` with the LITE ZIP URL, so auto-update still needs `download.ip2location.com` unless you disable that row or keep the reserved key without a URL. Lookups stay local either way, unless you add an `http` source.
+
+## Fields
+
+`fieldsPreconfigured` names a vendor column map. Record keys you can map in `requestHeaderEnrich` are `country`, `country_name`, `continent`, `continent_code`, `region`, `city`, `latitude`, `longitude`, `isp`, `domain`, `asn`. Coordinates are decimal strings (`51.5142`); an IP with no coordinate writes `null`. Extra vendor columns (ZIP, timezone, privacy flags) stay unused.
+
+Every shipped name — IP2Location DB/LITE/ASN `file=` codes, IPinfo Lite/Core/Plus, MaxMind Country/City/ASN/ISP/Domain/Enterprise, and `geolite2_*` / `geoip2_*` aliases — is listed in [Preconfigured fields](fields-preconfigured.md).
+
+`fields` is the same map written by hand (`country.iso_code: country`). Do not set both on one row.
+
+A custom `fields` map:
+
+```yaml
+custom:
+  databaseType: mmdb
+  fields:
+    country_code: country
+    country.iso_code: country
+    autonomous_system_number:
+      key: asn
+      type: uint32
+    location.latitude:
+      key: latitude
+      type: float64
+```
+
+`type` is `string` (default), `uint32`, or `float64`. It must match how the file stores the value, or the lookup for that row fails. MaxMind ASN numbers are `uint32`; MaxMind and IPinfo coordinates are `float64`.

@@ -1,4 +1,6 @@
-# `fieldsPreconfigured`
+[Documentation](README.md) › Preconfigured fields
+
+# Preconfigured fields
 
 Named vendor column maps for a `databaseSources` row. Set `fieldsPreconfigured` **or** a `fields` map — not both. Format (`databaseType`) must match the preset (`bin` or `mmdb`).
 
@@ -10,7 +12,7 @@ Extra vendor columns (postal code, timezone, privacy flags) stay unused. An empt
 
 `fields` is the same map written by hand (`country.iso_code: country`, `{ key: asn, type: uint32 }`, or `{ key: latitude, type: float64 }`).
 
-See [README.md](../README.md) for reserved catalog keys, download URLs, and which file is used.
+See [Databases](databases.md) for built-in sources, download URLs, and which file is used.
 
 ## IP2Location (`bin`)
 

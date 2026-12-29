@@ -1,0 +1,154 @@
+<svg class="ips" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 460" width="1120" height="460" role="img" aria-labelledby="ips-t ips-d" data-scenes="[{&quot;label&quot;:&quot;The chain&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;A visitor can send any X-Forwarded-For. The load balancer appends the address it saw, so only the right-hand side is reliable.&quot;},{&quot;label&quot;:&quot;CheckAll&quot;,&quot;at&quot;:7.5,&quot;caption&quot;:&quot;CheckAll, the default: every address must pass the CIDR and private rules, but the country is the first one found. Here, the forged one.&quot;},{&quot;label&quot;:&quot;CheckFirst&quot;,&quot;at&quot;:15.48,&quot;caption&quot;:&quot;CheckFirst: only the leftmost address counts. Safe only when your proxy overwrites the header instead of appending to it.&quot;},{&quot;label&quot;:&quot;CheckFirstNonePrivate&quot;,&quot;at&quot;:22.74,&quot;caption&quot;:&quot;CheckFirstNonePrivate: the first public address from the left. It steps over private proxies, but a forged public address still wins.&quot;},{&quot;label&quot;:&quot;RightmostUntrusted&quot;,&quot;at&quot;:30.57,&quot;caption&quot;:&quot;RightmostUntrusted: from the right, skip your trustedProxies and evaluate the next address. What the visitor forged is never read.&quot;}]">
+<title id="ips-t">Which client IP each ipHeaderStrategy evaluates</title>
+<desc id="ips-d">A visitor can send any X-Forwarded-For. The load balancer appends the address it saw, so only the right-hand side is reliable. CheckAll, the default: every address must pass the CIDR and private rules, but the country is the first one found. Here, the forged one. CheckFirst: only the leftmost address counts. Safe only when your proxy overwrites the header instead of appending to it. CheckFirstNonePrivate: the first public address from the left. It steps over private proxies, but a forged public address still wins. RightmostUntrusted: from the right, skip your trustedProxies and evaluate the next address. What the visitor forged is never read.</desc>
+<style>
+.ips{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#0f172a;--a-muted:#56637a;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#0f766e;--a-plugin:#ecfdf5;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#2563eb;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.ips{--a-bg:#111a22;--a-frame:#17232d;--a-border:#334656;--a-node:#1f2e3a;--a-text:#e6f1f5;--a-muted:#a3b4c2;--a-edge:#678093;--a-on:#0c141a;--a-main:#5eead4;--a-plugin:#12302f;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#93c5fd}}
+[data-md-color-scheme=default] .ips{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#0f172a;--a-muted:#56637a;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#0f766e;--a-plugin:#ecfdf5;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#2563eb}
+[data-md-color-scheme=slate] .ips{--a-bg:#111a22;--a-frame:#17232d;--a-border:#334656;--a-node:#1f2e3a;--a-text:#e6f1f5;--a-muted:#a3b4c2;--a-edge:#678093;--a-on:#0c141a;--a-main:#5eead4;--a-plugin:#12302f;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#93c5fd}
+.ips-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.ips-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.ips-frame.ips-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.ips-title{fill:var(--a-muted);font-size:13px;font-weight:600}.ips-title.ips-plugin{fill:var(--a-main)}
+.ips-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.ips-node.ips-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.ips-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.ips-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.ips-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.ips-edge.ips-call{stroke-dasharray:5 4}
+.ips-edge.ips-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.ips-edge.ips-decision{stroke:var(--a-bad);stroke-width:2}
+.ips-label{fill:var(--a-muted);font-size:12.5px}
+.ips-label.ips-log{fill:var(--a-log);font-weight:600}.ips-label.ips-decision{fill:var(--a-bad);font-weight:600}
+.ips-head-edge{fill:var(--a-edge)}.ips-head-log{fill:var(--a-log)}.ips-head-decision{fill:var(--a-bad)}
+.ips-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.ips-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.ips-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.ips-glow{fill-opacity:.13;stroke-width:3}.ips-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.ips-glow.ips-ok,.ips-dot.ips-ok{fill:var(--a-ok)}.ips-glow.ips-ok,.ips-trail.ips-ok{stroke:var(--a-ok)}
+.ips-glow.ips-bad,.ips-dot.ips-bad{fill:var(--a-bad)}.ips-glow.ips-bad,.ips-trail.ips-bad{stroke:var(--a-bad)}
+.ips-glow.ips-log,.ips-dot.ips-log{fill:var(--a-log)}.ips-glow.ips-log,.ips-trail.ips-log{stroke:var(--a-log)}
+.ips-glow.ips-info,.ips-dot.ips-info{fill:var(--a-info)}.ips-glow.ips-info,.ips-trail.ips-info{stroke:var(--a-info)}
+.ips-anim{opacity:0;animation:38.26s linear infinite}.ips-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.ips .ips-anim{animation:none}.ips-still{opacity:1}}
+.ips .ips-0{animation-name:ips-0}@keyframes ips-0{0%{opacity:0}1.281%{opacity:0}1.307%{opacity:1;transform:translate(260px,88px)}2.522%{opacity:1;transform:translate(460px,88px)}2.549%{opacity:0}100%{opacity:0}}
+.ips .ips-1{animation-name:ips-1}@keyframes ips-1{0%{opacity:0}1.281%{opacity:0}1.307%{opacity:0.5;stroke-dashoffset:60}2.887%{opacity:0.5;stroke-dashoffset:-200}2.913%{opacity:0}100%{opacity:0}}
+.ips .ips-2{animation-name:ips-2}@keyframes ips-2{0%{opacity:0}3.28%{opacity:0}3.306%{opacity:1;transform:translate(660px,88px)}4.522%{opacity:1;transform:translate(860px,88px)}4.548%{opacity:0}100%{opacity:0}}
+.ips .ips-3{animation-name:ips-3}@keyframes ips-3{0%{opacity:0}3.28%{opacity:0}3.306%{opacity:0.5;stroke-dashoffset:60}4.887%{opacity:0.5;stroke-dashoffset:-200}4.913%{opacity:0}100%{opacity:0}}
+.ips .ips-4{animation-name:ips-4}@keyframes ips-4{0%{opacity:0}1.176%{opacity:0}1.699%{opacity:1}19.079%{opacity:1}19.602%{opacity:0}100%{opacity:0}}
+.ips .ips-5{animation-name:ips-5}@keyframes ips-5{0%{opacity:0}2.392%{opacity:0}2.914%{opacity:1}19.079%{opacity:1}19.602%{opacity:0}100%{opacity:0}}
+.ips .ips-6{animation-name:ips-6}@keyframes ips-6{0%{opacity:0}2.392%{opacity:0}2.914%{opacity:1}19.079%{opacity:1}19.602%{opacity:0}100%{opacity:0}}
+.ips .ips-7{animation-name:ips-7}@keyframes ips-7{0%{opacity:0}3.176%{opacity:0}3.698%{opacity:1}19.079%{opacity:1}19.602%{opacity:0}100%{opacity:0}}
+.ips .ips-8{animation-name:ips-8}@keyframes ips-8{0%{opacity:0}4.391%{opacity:0}4.914%{opacity:1}19.079%{opacity:1}19.602%{opacity:0}100%{opacity:0}}
+.ips .ips-9{animation-name:ips-9}@keyframes ips-9{0%{opacity:0}4.391%{opacity:0}4.914%{opacity:1}19.079%{opacity:1}19.602%{opacity:0}100%{opacity:0}}
+.ips .ips-10{animation-name:ips-10}@keyframes ips-10{0%{opacity:0}5.175%{opacity:0}5.698%{opacity:1}19.079%{opacity:1}19.602%{opacity:0}100%{opacity:0}}
+.ips .ips-11{animation-name:ips-11}@keyframes ips-11{0%{opacity:0}5.175%{opacity:0}5.698%{opacity:1}19.079%{opacity:1}19.602%{opacity:0}100%{opacity:0}}
+.ips .ips-12{animation-name:ips-12}@keyframes ips-12{0%{opacity:0}0.523%{opacity:1}19.079%{opacity:1}19.602%{opacity:0}100%{opacity:0}}
+.ips .ips-13{animation-name:ips-13}@keyframes ips-13{0%{opacity:0}20.882%{opacity:0}20.909%{opacity:1;transform:translate(60px,252px)}21.851%{opacity:1;transform:translate(215px,252px)}21.877%{opacity:0}100%{opacity:0}}
+.ips .ips-14{animation-name:ips-14}@keyframes ips-14{0%{opacity:0}20.882%{opacity:0}20.909%{opacity:0.5;stroke-dashoffset:60}22.215%{opacity:0.5;stroke-dashoffset:-155}22.241%{opacity:0}100%{opacity:0}}
+.ips .ips-15{animation-name:ips-15}@keyframes ips-15{0%{opacity:0}21.824%{opacity:0}21.851%{opacity:1;transform:translate(215px,252px)}23.856%{opacity:1;transform:translate(545px,252px)}23.883%{opacity:0}100%{opacity:0}}
+.ips .ips-16{animation-name:ips-16}@keyframes ips-16{0%{opacity:0}21.824%{opacity:0}21.851%{opacity:0.5;stroke-dashoffset:60}24.221%{opacity:0.5;stroke-dashoffset:-330}24.247%{opacity:0}100%{opacity:0}}
+.ips .ips-17{animation-name:ips-17}@keyframes ips-17{0%{opacity:0}23.83%{opacity:0}23.856%{opacity:1;transform:translate(545px,252px)}26.044%{opacity:1;transform:translate(905px,252px)}26.071%{opacity:0}100%{opacity:0}}
+.ips .ips-18{animation-name:ips-18}@keyframes ips-18{0%{opacity:0}23.83%{opacity:0}23.856%{opacity:0.5;stroke-dashoffset:60}26.409%{opacity:0.5;stroke-dashoffset:-360}26.435%{opacity:0}100%{opacity:0}}
+.ips .ips-19{animation-name:ips-19}@keyframes ips-19{0%{opacity:0}21.72%{opacity:0}22.243%{opacity:1}39.925%{opacity:1}40.448%{opacity:0}100%{opacity:0}}
+.ips .ips-20{animation-name:ips-20}@keyframes ips-20{0%{opacity:0}21.72%{opacity:0}22.243%{opacity:1}39.925%{opacity:1}40.448%{opacity:0}100%{opacity:0}}
+.ips .ips-21{animation-name:ips-21}@keyframes ips-21{0%{opacity:0}23.726%{opacity:0}24.248%{opacity:1}39.925%{opacity:1}40.448%{opacity:0}100%{opacity:0}}
+.ips .ips-22{animation-name:ips-22}@keyframes ips-22{0%{opacity:0}23.726%{opacity:0}24.248%{opacity:1}39.925%{opacity:1}40.448%{opacity:0}100%{opacity:0}}
+.ips .ips-23{animation-name:ips-23}@keyframes ips-23{0%{opacity:0}25.914%{opacity:0}26.437%{opacity:1}39.925%{opacity:1}40.448%{opacity:0}100%{opacity:0}}
+.ips .ips-24{animation-name:ips-24}@keyframes ips-24{0%{opacity:0}25.914%{opacity:0}26.437%{opacity:1}39.925%{opacity:1}40.448%{opacity:0}100%{opacity:0}}
+.ips .ips-25{animation-name:ips-25}@keyframes ips-25{0%{opacity:0}19.602%{opacity:0}20.124%{opacity:1}39.925%{opacity:1}40.448%{opacity:0}100%{opacity:0}}
+.ips .ips-26{animation-name:ips-26}@keyframes ips-26{0%{opacity:0}41.729%{opacity:0}41.755%{opacity:1;transform:translate(60px,252px)}42.697%{opacity:1;transform:translate(215px,252px)}42.723%{opacity:0}100%{opacity:0}}
+.ips .ips-27{animation-name:ips-27}@keyframes ips-27{0%{opacity:0}41.729%{opacity:0}41.755%{opacity:0.5;stroke-dashoffset:60}43.062%{opacity:0.5;stroke-dashoffset:-155}43.088%{opacity:0}100%{opacity:0}}
+.ips .ips-28{animation-name:ips-28}@keyframes ips-28{0%{opacity:0}42.566%{opacity:0}43.089%{opacity:1}58.905%{opacity:1}59.428%{opacity:0}100%{opacity:0}}
+.ips .ips-29{animation-name:ips-29}@keyframes ips-29{0%{opacity:0}42.566%{opacity:0}43.089%{opacity:1}58.905%{opacity:1}59.428%{opacity:0}100%{opacity:0}}
+.ips .ips-30{animation-name:ips-30}@keyframes ips-30{0%{opacity:0}40.448%{opacity:0}40.971%{opacity:1}58.905%{opacity:1}59.428%{opacity:0}100%{opacity:0}}
+.ips .ips-31{animation-name:ips-31}@keyframes ips-31{0%{opacity:0}60.708%{opacity:0}60.734%{opacity:1;transform:translate(60px,252px)}61.676%{opacity:1;transform:translate(215px,252px)}61.703%{opacity:0}100%{opacity:0}}
+.ips .ips-32{animation-name:ips-32}@keyframes ips-32{0%{opacity:0}60.708%{opacity:0}60.734%{opacity:0.5;stroke-dashoffset:60}62.041%{opacity:0.5;stroke-dashoffset:-155}62.067%{opacity:0}100%{opacity:0}}
+.ips .ips-33{animation-name:ips-33}@keyframes ips-33{0%{opacity:0}61.546%{opacity:0}62.068%{opacity:1}79.378%{opacity:1}79.9%{opacity:0}100%{opacity:0}}
+.ips .ips-34{animation-name:ips-34}@keyframes ips-34{0%{opacity:0}61.546%{opacity:0}62.068%{opacity:1}79.378%{opacity:1}79.9%{opacity:0}100%{opacity:0}}
+.ips .ips-35{animation-name:ips-35}@keyframes ips-35{0%{opacity:0}59.428%{opacity:0}59.95%{opacity:1}79.378%{opacity:1}79.9%{opacity:0}100%{opacity:0}}
+.ips .ips-36{animation-name:ips-36}@keyframes ips-36{0%{opacity:0}81.181%{opacity:0}81.207%{opacity:1;transform:translate(1090px,252px)}82.332%{opacity:1;transform:translate(905px,252px)}82.358%{opacity:0}100%{opacity:0}}
+.ips .ips-37{animation-name:ips-37}@keyframes ips-37{0%{opacity:0}81.181%{opacity:0}81.207%{opacity:0.5;stroke-dashoffset:60}82.696%{opacity:0.5;stroke-dashoffset:-185}82.722%{opacity:0}100%{opacity:0}}
+.ips .ips-38{animation-name:ips-38}@keyframes ips-38{0%{opacity:0}83.09%{opacity:0}83.116%{opacity:1;transform:translate(905px,252px)}85.304%{opacity:1;transform:translate(545px,252px)}85.33%{opacity:0}100%{opacity:0}}
+.ips .ips-39{animation-name:ips-39}@keyframes ips-39{0%{opacity:0}83.09%{opacity:0}83.116%{opacity:0.5;stroke-dashoffset:60}85.669%{opacity:0.5;stroke-dashoffset:-360}85.695%{opacity:0}100%{opacity:0}}
+.ips .ips-40{animation-name:ips-40}@keyframes ips-40{0%{opacity:0}82.201%{opacity:0}82.724%{opacity:1}99.477%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ips .ips-41{animation-name:ips-41}@keyframes ips-41{0%{opacity:0}82.201%{opacity:0}82.724%{opacity:1}99.477%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ips .ips-42{animation-name:ips-42}@keyframes ips-42{0%{opacity:0}85.173%{opacity:0}85.696%{opacity:1}99.477%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ips .ips-43{animation-name:ips-43}@keyframes ips-43{0%{opacity:0}85.173%{opacity:0}85.696%{opacity:1}99.477%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.ips .ips-44{animation-name:ips-44}@keyframes ips-44{0%{opacity:0}79.9%{opacity:0}80.423%{opacity:1}99.477%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="ips-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="ips-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="ips-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="ips-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="ips-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="ips-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="ips-bg" x="0.5" y="0.5" width="1119" height="459" rx="14"/>
+<rect class="ips-frame" x="50" y="186" width="660" height="140" rx="14"/>
+<text class="ips-title" x="66" y="208">X-Forwarded-For</text>
+<rect class="ips-frame" x="740" y="186" width="330" height="140" rx="14"/>
+<text class="ips-title" x="756" y="208">remoteAddress</text>
+<path class="ips-edge ips-request" d="M260 88L460 88" marker-end="url(#ips-edge)"/>
+<path class="ips-edge ips-request" d="M660 88L860 88" marker-end="url(#ips-edge)"/>
+<text class="ips-label" x="360" y="78" text-anchor="middle">X-Forwarded-For: 198.51.100.7</text>
+<text class="ips-label" x="760" y="78" text-anchor="middle">adds 203.0.113.9</text>
+<path class="ips-trail ips-bad ips-anim ips-1" d="M260 88L460 88" pathLength="200" stroke-dasharray="60 400"/>
+<path class="ips-trail ips-info ips-anim ips-3" d="M660 88L860 88" pathLength="200" stroke-dasharray="60 400"/>
+<path class="ips-trail ips-info ips-anim ips-14" d="M60 252L215 252" pathLength="155" stroke-dasharray="60 310"/>
+<path class="ips-trail ips-info ips-anim ips-16" d="M215 252L545 252" pathLength="330" stroke-dasharray="60 660"/>
+<path class="ips-trail ips-info ips-anim ips-18" d="M545 252L905 252" pathLength="360" stroke-dasharray="60 720"/>
+<path class="ips-trail ips-info ips-anim ips-27" d="M60 252L215 252" pathLength="155" stroke-dasharray="60 310"/>
+<path class="ips-trail ips-info ips-anim ips-32" d="M60 252L215 252" pathLength="155" stroke-dasharray="60 310"/>
+<path class="ips-trail ips-info ips-anim ips-37" d="M1090 252L905 252" pathLength="185" stroke-dasharray="60 370"/>
+<path class="ips-trail ips-info ips-anim ips-39" d="M905 252L545 252" pathLength="360" stroke-dasharray="60 720"/>
+<rect class="ips-node" x="60" y="60" width="200" height="56" rx="10"/>
+<text class="ips-name" x="160" y="85">Visitor</text>
+<text class="ips-sub" x="160" y="102">203.0.113.9</text>
+<rect class="ips-node" x="460" y="60" width="200" height="56" rx="10"/>
+<text class="ips-name" x="560" y="85">Load balancer</text>
+<text class="ips-sub" x="560" y="102">10.10.60.5</text>
+<rect class="ips-node" x="860" y="60" width="200" height="56" rx="10"/>
+<text class="ips-name" x="960" y="85">Traefik</text>
+<text class="ips-sub" x="960" y="102">with this plugin</text>
+<rect class="ips-node" x="75" y="226" width="280" height="52" rx="10"/>
+<text class="ips-name" x="215" y="249">198.51.100.7</text>
+<text class="ips-sub" x="215" y="266">sent by the visitor</text>
+<rect class="ips-node" x="405" y="226" width="280" height="52" rx="10"/>
+<text class="ips-name" x="545" y="249">203.0.113.9</text>
+<text class="ips-sub" x="545" y="266">added by the load balancer</text>
+<rect class="ips-node" x="765" y="226" width="280" height="52" rx="10"/>
+<text class="ips-name" x="905" y="249">10.10.60.5</text>
+<text class="ips-sub" x="905" y="266">the direct connection</text>
+<circle class="ips-dot ips-bad ips-anim ips-0" r="6.5"/>
+<circle class="ips-dot ips-info ips-anim ips-2" r="6.5"/>
+<rect class="ips-glow ips-bad ips-anim ips-4" x="60" y="60" width="200" height="56" rx="10"/>
+<rect class="ips-glow ips-bad ips-anim ips-5" x="75" y="226" width="280" height="52" rx="10"/>
+<rect class="ips-glow ips-info ips-anim ips-7" x="460" y="60" width="200" height="56" rx="10"/>
+<rect class="ips-glow ips-ok ips-anim ips-8" x="405" y="226" width="280" height="52" rx="10"/>
+<rect class="ips-glow ips-info ips-anim ips-10" x="765" y="226" width="280" height="52" rx="10"/>
+<text class="ips-caption ips-anim ips-12"><tspan x="560" y="415">A visitor can send any X-Forwarded-For. The load balancer appends</tspan><tspan x="560" y="437">the address it saw, so only the right-hand side is reliable.</tspan></text>
+<circle class="ips-dot ips-info ips-anim ips-13" r="6.5"/>
+<circle class="ips-dot ips-info ips-anim ips-15" r="6.5"/>
+<circle class="ips-dot ips-info ips-anim ips-17" r="6.5"/>
+<rect class="ips-glow ips-bad ips-anim ips-19" x="75" y="226" width="280" height="52" rx="10"/>
+<rect class="ips-glow ips-info ips-anim ips-21" x="405" y="226" width="280" height="52" rx="10"/>
+<rect class="ips-glow ips-info ips-anim ips-23" x="765" y="226" width="280" height="52" rx="10"/>
+<text class="ips-caption ips-anim ips-25"><tspan x="560" y="415">CheckAll, the default: every address must pass the CIDR and private</tspan><tspan x="560" y="437">rules, but the country is the first one found. Here, the forged one.</tspan></text>
+<circle class="ips-dot ips-info ips-anim ips-26" r="6.5"/>
+<rect class="ips-glow ips-bad ips-anim ips-28" x="75" y="226" width="280" height="52" rx="10"/>
+<text class="ips-caption ips-anim ips-30"><tspan x="560" y="415">CheckFirst: only the leftmost address counts. Safe only when</tspan><tspan x="560" y="437">your proxy overwrites the header instead of appending to it.</tspan></text>
+<circle class="ips-dot ips-info ips-anim ips-31" r="6.5"/>
+<rect class="ips-glow ips-bad ips-anim ips-33" x="75" y="226" width="280" height="52" rx="10"/>
+<text class="ips-caption ips-anim ips-35"><tspan x="560" y="415">CheckFirstNonePrivate: the first public address from the left. It</tspan><tspan x="560" y="437">steps over private proxies, but a forged public address still wins.</tspan></text>
+<circle class="ips-dot ips-info ips-anim ips-36" r="6.5"/>
+<circle class="ips-dot ips-info ips-anim ips-38" r="6.5"/>
+<rect class="ips-glow ips-info ips-anim ips-40" x="765" y="226" width="280" height="52" rx="10"/>
+<rect class="ips-glow ips-ok ips-anim ips-42" x="405" y="226" width="280" height="52" rx="10"/>
+<text class="ips-caption ips-anim ips-44"><tspan x="560" y="415">RightmostUntrusted: from the right, skip your trustedProxies and</tspan><tspan x="560" y="437">evaluate the next address. What the visitor forged is never read.</tspan></text>
+<g class="ips-anim ips-6"><rect class="ips-dot ips-bad" x="182" y="287" width="66" height="24" rx="12"/><text class="ips-badge" x="215" y="304">forged</text></g>
+<g class="ips-anim ips-9"><rect class="ips-dot ips-ok" x="472" y="287" width="146" height="24" rx="12"/><text class="ips-badge" x="545" y="304">the real visitor</text></g>
+<g class="ips-anim ips-11"><rect class="ips-dot ips-info" x="844" y="287" width="122" height="24" rx="12"/><text class="ips-badge" x="905" y="304">who connected</text></g>
+<g class="ips-anim ips-20"><rect class="ips-dot ips-bad" x="138" y="287" width="154" height="24" rx="12"/><text class="ips-badge" x="215" y="304">country read here</text></g>
+<g class="ips-anim ips-22"><rect class="ips-dot ips-info" x="476" y="287" width="138" height="24" rx="12"/><text class="ips-badge" x="545" y="304">CIDR rules only</text></g>
+<g class="ips-anim ips-24"><rect class="ips-dot ips-info" x="824" y="287" width="162" height="24" rx="12"/><text class="ips-badge" x="905" y="304">needs allowPrivate</text></g>
+<g class="ips-anim ips-29"><rect class="ips-dot ips-bad" x="138" y="287" width="154" height="24" rx="12"/><text class="ips-badge" x="215" y="304">the only one read</text></g>
+<g class="ips-anim ips-34"><rect class="ips-dot ips-bad" x="142" y="287" width="146" height="24" rx="12"/><text class="ips-badge" x="215" y="304">first public one</text></g>
+<g class="ips-anim ips-41"><rect class="ips-dot ips-info" x="832" y="287" width="146" height="24" rx="12"/><text class="ips-badge" x="905" y="304">trusted: skipped</text></g>
+<g class="ips-anim ips-43"><rect class="ips-dot ips-ok" x="468" y="287" width="154" height="24" rx="12"/><text class="ips-badge" x="545" y="304">country read here</text></g>
+<text class="ips-caption ips-still"><tspan x="560" y="415">The visitor writes the left of X-Forwarded-For and your</tspan><tspan x="560" y="437">proxy the right. RightmostUntrusted reads it from the right.</tspan></text>
+</svg>

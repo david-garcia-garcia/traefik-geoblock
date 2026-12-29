@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="200" viewBox="0 0 880 200" role="img" aria-labelledby="title desc">
+  <title id="title">Read the documentation</title>
+  <desc id="desc">Traefik Geoblock: add country, city and ASN to every request, and block by country when you want to.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#071d21"/><stop offset=".55" stop-color="#115e59"/><stop offset="1" stop-color="#0d9488"/></linearGradient>
+    <clipPath id="card"><rect width="880" height="200" rx="18"/></clipPath>
+  </defs>
+  <style>
+    text { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif }
+    .chip { font-size: 14px; font-weight: 700; fill: #06262a; text-anchor: middle }
+    .pass, .stop { transform: translateX(560px) }
+    @media (prefers-reduced-motion: no-preference) {
+      .pass { animation: pass 3.6s linear infinite } .stop { animation: stop 3.6s linear infinite } .tag { animation: tag 3.6s linear infinite }
+    }
+    @keyframes pass { 0% { transform: translateX(560px); opacity: 0 } 5% { opacity: 1 } 95% { opacity: 1 } 100% { transform: translateX(846px); opacity: 0 } }
+    @keyframes stop { 0% { transform: translateX(560px); opacity: 0 } 5% { opacity: 1 } 42% { transform: translateX(680px); opacity: 1 } 46%, 100% { transform: translateX(680px); opacity: 0 } }
+    @keyframes tag { 0%, 42% { opacity: 0 } 48%, 92% { opacity: 1 } 100% { opacity: 0 } }
+  </style>
+  <g clip-path="url(#card)">
+    <rect width="880" height="200" fill="url(#bg)"/>
+    <path d="M560 56H846" stroke="#99f6e4" stroke-opacity=".25" stroke-width="2" stroke-dasharray="3 6"/>
+  <g class="pass" style="animation-delay:-0s"><circle cy="56" r="6" fill="#e6fffb"/></g>
+  <g class="tag" style="animation-delay:-0s"><rect x="722" y="43" width="74" height="26" rx="13" fill="#34d399"/><text x="759" y="61" class="chip">DE ✓</text></g>
+  <path d="M560 100H846" stroke="#99f6e4" stroke-opacity=".25" stroke-width="2" stroke-dasharray="3 6"/>
+  <g class="stop" style="animation-delay:-1.1s"><circle cy="100" r="6" fill="#e6fffb"/></g>
+  <g class="tag" style="animation-delay:-1.1s"><rect x="722" y="87" width="58" height="26" rx="13" fill="#f87171"/><text x="751" y="105" class="chip">403</text></g>
+  <path d="M560 144H846" stroke="#99f6e4" stroke-opacity=".25" stroke-width="2" stroke-dasharray="3 6"/>
+  <g class="pass" style="animation-delay:-2.2s"><circle cy="144" r="6" fill="#e6fffb"/></g>
+  <g class="tag" style="animation-delay:-2.2s"><rect x="722" y="131" width="74" height="26" rx="13" fill="#34d399"/><text x="759" y="149" class="chip">FR ✓</text></g>
+  <rect x="676" y="28" width="8" height="144" rx="4" fill="#fbbf24"/>
+  </g>
+  <svg xmlns="http://www.w3.org/2000/svg" x="30" y="40" width="120" height="120" viewBox="0 0 512 512" role="img" aria-label="Traefik Geoblock">
+  <defs><radialGradient id="l-bg" cx=".5" cy=".4" r=".75"><stop offset="0" stop-color="#115e59"/><stop offset="1" stop-color="#071d21"/></radialGradient></defs>
+  <style>
+    @media (prefers-reduced-motion: no-preference) { .l-spin { animation: l-spin 6s cubic-bezier(.37,0,.63,1) infinite alternate } .l-pulse { animation: l-pulse 2.4s ease-out infinite } }
+    @media (prefers-reduced-motion: reduce) { .l-spin:nth-of-type(2) { transform: scaleX(.6) } .l-spin:nth-of-type(3) { transform: scaleX(.25) } .l-pulse { opacity: 0 } }
+    @keyframes l-spin { from { transform: scaleX(1) } to { transform: scaleX(-1) } }
+    @keyframes l-pulse { from { transform: scale(.3); opacity: .9 } to { transform: scale(1.5); opacity: 0 } }
+  </style>
+  <rect width="512" height="512" rx="112" fill="url(#l-bg)"/>
+  <g transform="translate(256 270)"><g fill="none" stroke="#5eead4" stroke-opacity=".55" stroke-width="5"><circle r="150" stroke-opacity="1" stroke-width="9"/><path d="M-120 -90H120"/><path d="M-143.091 -45H143.091"/><path d="M-150 0H150"/><path d="M-143.091 45H143.091"/><path d="M-120 90H120"/><ellipse class="l-spin" style="animation-delay:-0.0s" rx="150" ry="150" vector-effect="non-scaling-stroke"/><ellipse class="l-spin" style="animation-delay:-1.5s" rx="150" ry="150" vector-effect="non-scaling-stroke"/><ellipse class="l-spin" style="animation-delay:-3.0s" rx="150" ry="150" vector-effect="non-scaling-stroke"/><ellipse class="l-spin" style="animation-delay:-4.5s" rx="150" ry="150" vector-effect="non-scaling-stroke"/></g><g transform="translate(48 -28)"><circle class="l-pulse" r="60" fill="none" stroke="#fbbf24" stroke-width="8"/><path d="M0 0C-40 -52 -58 -76 -58 -106a58 58 0 0 1 116 0C58 -76 40 -52 0 0Z" fill="#fbbf24"/><circle cy="-104" r="22" fill="#0b2f33"/></g></g>
+</svg>
+  <text x="176" y="78" font-size="30" font-weight="800" fill="#fff">Traefik Geoblock</text>
+  <text x="176" y="106" font-size="16" fill="#ccfbf1">Country, city and ASN on every request.</text>
+  <text x="176" y="128" font-size="16" fill="#ccfbf1">Block by country when you want to.</text>
+  <text x="176" y="162" font-size="16" font-weight="700" fill="#fbbf24">Read the documentation →</text>
+</svg>
