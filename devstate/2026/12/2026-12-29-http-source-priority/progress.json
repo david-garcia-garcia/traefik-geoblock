@@ -1,0 +1,47 @@
+{
+  "issueKey": "2026-12-29-http-source-priority",
+  "jobName": "2026-12-29-http-source-priority",
+  "startedAt": "2026-12-29T07:56:02.923Z",
+  "phases": {
+    "prepare": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T08:14:18.248Z"
+    },
+    "explore": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T08:14:18.420Z"
+    },
+    "propose": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T08:14:18.582Z"
+    },
+    "implement": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T08:14:18.748Z"
+    },
+    "codereview": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T08:14:18.921Z"
+    },
+    "devdocsimpact": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T08:14:19.114Z"
+    },
+    "archive": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T08:14:19.285Z"
+    },
+    "pullrequest": {
+      "work": true,
+      "card": true,
+      "at": "2026-12-29T08:14:19.477Z"
+    }
+  }
+}

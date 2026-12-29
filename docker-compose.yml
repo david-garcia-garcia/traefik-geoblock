@@ -377,6 +377,34 @@ services:
       - "traefik.http.middlewares.geoblock-merged.plugin.geoblock.requestHeaderEnrich.X-Geo-Continent=continent"
       - "traefik.http.middlewares.geoblock-merged.plugin.geoblock.requestHeaderEnrich.X-Geo-Asn=asn"
 
+  # http lookup source ahead of the local BIN. seed-http plays the service: it knows
+  # 8.8.8.8 as NZ and answers 404 for the rest.
+  whoami-httpsource:
+    image: traefik/whoami
+    container_name: "simple-service-httpsource"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.router-httpsource.rule=PathPrefix(`/httpsource`)"
+      - "traefik.http.routers.router-httpsource.entrypoints=web"
+      - "traefik.http.routers.router-httpsource.middlewares=geoblock-httpsource@docker"
+      - "traefik.http.services.service-httpsource.loadbalancer.server.port=80"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.mode=enrich"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.ipHeaderStrategy=CheckAll"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.countryHeader=X-Ipcountry"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.requestHeaderEnrich.X-Geo-City=city"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.default_ip2location.enabled=false"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.local.path=/plugins-local/src/github.com/david-garcia-garcia/traefik-geoblock/seeds/IP2LOCATION-LITE-DB1.IPV6.BIN"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.local.databaseType=bin"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.local.fieldsPreconfigured=ip2location_lite"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.databaseType=http"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.url=http://seed-http/geo/{ip}.json"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.priority=10"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.http.timeout=2s"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.http.maxIPsPerRequest=3"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.fields.country=country"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.fields.city=city"
+
   # NEW: Additional routes sharing existing middleware definitions
   whoami-shared1:
     image: traefik/whoami

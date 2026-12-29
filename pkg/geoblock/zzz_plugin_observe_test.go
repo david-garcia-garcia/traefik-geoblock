@@ -1,6 +1,7 @@
 package geoblock
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -472,7 +473,7 @@ type stubGeoProvider struct {
 	err error
 }
 
-func (s stubGeoProvider) Lookup(string) (dbprovider.Record, error) {
+func (s stubGeoProvider) Lookup(_ context.Context, _ string) (dbprovider.Record, error) {
 	return s.rec, s.err
 }
 

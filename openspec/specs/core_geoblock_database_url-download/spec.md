@@ -5,7 +5,7 @@ Defines the central HTTP download of geo database files from operator-supplied c
 ## Requirements
 
 ### Requirement: Downloads are a named catalog
-Traefik Config SHALL expose `databaseSources` as a map of operator-chosen name to `{ url, headers, databaseType, archive, path, defaultFile, fields, fieldsPreconfigured, enabled }`. `headers` is an optional map of HTTP header name to value. `path` is an optional existing file used as the seed when no dated catalog file exists. It is an operator file path (typically absolute), not a basename and not a directory to walk. `defaultFile` is an optional basename resolved under `TRAEFIK_PLUGIN_GEOBLOCK_PATH` as specified in this spec. The URL MAY include query parameters (including a download token). Catalog keys `geo` and `asn` are ordinary names. Reserved keys `default_ip2location`, `default_ipinfo`, `default_maxmind`, and `default_geolite` SHALL be inserted when the operator did not define them, as specified in `core_geoblock_database_source-catalog`. If the operator already defined a reserved key, the plugin MUST keep that row. `CreateConfig` SHALL initialize the map. Config MUST NOT expose `vendor`.
+Traefik Config SHALL expose `databaseSources` as a map of operator-chosen name to `{ url, headers, databaseType, archive, path, defaultFile, fields, fieldsPreconfigured, enabled, priority, http }`. `headers` is an optional map of HTTP header name to value. `path` is an optional existing file used as the seed when no dated catalog file exists. It is an operator file path (typically absolute), not a basename and not a directory to walk. `defaultFile` is an optional basename resolved under `TRAEFIK_PLUGIN_GEOBLOCK_PATH` as specified in this spec. The URL MAY include query parameters (including a download token). Catalog keys `geo` and `asn` are ordinary names. Reserved keys `default_ip2location`, `default_ipinfo`, `default_maxmind`, and `default_geolite` SHALL be inserted when the operator did not define them, as specified in `core_geoblock_database_source-catalog`. If the operator already defined a reserved key, the plugin MUST keep that row. `CreateConfig` SHALL initialize the map. Config MUST NOT expose `vendor`.
 
 #### Scenario: Geo-named catalog key is an ordinary name
 - **WHEN** `databaseSources` contains a key `geo`
@@ -40,7 +40,7 @@ Traefik Config SHALL expose `databaseSources` as a map of operator-chosen name t
 - **AND** does not replace its URL or type
 
 ### Requirement: databaseType and archive describe the file
-`databaseType` SHALL be `bin` or `mmdb`. `archive` SHALL be `none`, `zip`, or `tar.gz`. Unknown values SHALL fail plugin creation. Empty `archive` MAY be inferred from the URL path extension (`.zip`, `.tar.gz`, `.tgz`, `.mmdb`, `.bin`/`.BIN`). If `archive` is empty and the path has no recognized extension, plugin creation or the download SHALL fail without sniffing the body. The plugin MUST NOT log the URL.
+`databaseType` SHALL be `bin`, `mmdb`, or `http`. An `http` row is a lookup service, not a file (`core_geoblock_database_http-lookup`): this specification covers only `bin` and `mmdb` rows. `archive` SHALL be `none`, `zip`, or `tar.gz`. Unknown values SHALL fail plugin creation. Empty `archive` MAY be inferred from the URL path extension (`.zip`, `.tar.gz`, `.tgz`, `.mmdb`, `.bin`/`.BIN`). If `archive` is empty and the path has no recognized extension, plugin creation or the download SHALL fail without sniffing the body. The plugin MUST NOT log the URL.
 
 #### Scenario: Unknown databaseType fails creation
 - **WHEN** a catalog entry sets `databaseType` to `csv`
@@ -56,10 +56,10 @@ Traefik Config SHALL expose `databaseSources` as a map of operator-chosen name t
 - **AND** the error MUST NOT include the URL
 
 ### Requirement: Shared directory is required when a bound URL is set
-When any **enabled** catalog row has a non-empty `url` and `databaseAutoUpdateDir` is empty, the plugin SHALL WARN and SHALL use `filepath.Join(os.TempDir(), "traefik-geoblock")` as the directory. A shared source component SHALL GET the URL (follow redirects, apply headers), unpack by `archive`, read the file date by `databaseType`, and store `YYYYMMDD_<catalogKey>` plus `.BIN` or `.mmdb`. After a successful download the source SHALL open the new file without restarting the plugin. The component MUST NOT log the URL. Failed responses SHALL be reported with `DownloadHint` only. Until a dated file exists, Resolve SHALL still open `{pluginDir}/seeds/<defaultFile>` when `defaultFile` is set and that file exists, with `pluginDir` located as specified in `Download component resolves the file location`.
+When any **enabled** `bin` or `mmdb` catalog row has a non-empty `url` and `databaseAutoUpdateDir` is empty, the plugin SHALL WARN and SHALL use `filepath.Join(os.TempDir(), "traefik-geoblock")` as the directory. A shared source component SHALL GET the URL (follow redirects, apply headers), unpack by `archive`, read the file date by `databaseType`, and store `YYYYMMDD_<catalogKey>` plus `.BIN` or `.mmdb`. After a successful download the source SHALL open the new file without restarting the plugin. The component MUST NOT log the URL. Failed responses SHALL be reported with `DownloadHint` only. Until a dated file exists, Resolve SHALL still open `{pluginDir}/seeds/<defaultFile>` when `defaultFile` is set and that file exists, with `pluginDir` located as specified in `Download component resolves the file location`.
 
 #### Scenario: Bound URL without directory uses temp dir
-- **WHEN** an enabled row has a URL and `databaseAutoUpdateDir` is empty
+- **WHEN** an enabled `bin` or `mmdb` row has a URL and `databaseAutoUpdateDir` is empty
 - **THEN** plugin creation succeeds
 - **AND** a WARN says the auto-update dir is missing
 - **AND** dated files are written under the process temp dir in a `traefik-geoblock` folder

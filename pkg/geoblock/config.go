@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbprovider"
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbsource"
@@ -68,7 +69,7 @@ type Config struct {
 	AllowPrivate bool   // Allow requests from private/internal networks
 	BanIfError   bool   // Ban on lookup failure / empty country. Default true. false is fail-open on lookup only.
 
-	// DatabaseSources is the catalog of lookup sources (path, URL, databaseType, defaultFile, fields, enabled).
+	// DatabaseSources is the catalog of lookup sources (path, URL, databaseType, defaultFile, fields, priority, enabled).
 	DatabaseSources map[string]DatabaseSource `json:"databaseSources,omitempty" mapstructure:"databaseSources"`
 	// DatabaseAutoUpdateDir is the shared dir for dated files. Empty with an enabled URL uses a temp dir.
 	DatabaseAutoUpdateDir string `json:"databaseAutoUpdateDir,omitempty" mapstructure:"databaseAutoUpdateDir"`
@@ -117,8 +118,17 @@ type Config struct {
 	ExcludedPathsRegex string
 }
 
-// DatabaseSource is one catalog row: file location, format, column map, and enabled.
+// HTTPLookup is the http block of a databaseType http row.
+type HTTPLookup struct {
+	// Timeout bounds one lookup request, as a Go duration (750ms, 2s). Empty is dbwrappers.DefaultHTTPTimeout.
+	Timeout string `json:"timeout,omitempty" mapstructure:"timeout"`
+	// MaxIPsPerRequest denies a request with more client IPs to evaluate. 0 is dbwrappers.DefaultHTTPMaxIPs.
+	MaxIPsPerRequest int `json:"maxIPsPerRequest,omitempty" mapstructure:"maxIPsPerRequest"`
+}
+
+// DatabaseSource is one catalog row: file or service location, format, column map, order, and enabled.
 type DatabaseSource struct {
+	// URL is a file download for bin / mmdb, or the lookup address with {ip} for http.
 	URL          string            `json:"url,omitempty" mapstructure:"url"`
 	Headers      map[string]string `json:"headers,omitempty" mapstructure:"headers"`
 	DatabaseType string            `json:"databaseType,omitempty" mapstructure:"databaseType"`
@@ -126,7 +136,10 @@ type DatabaseSource struct {
 	Path         string            `json:"path,omitempty" mapstructure:"path"`
 	DefaultFile  string            `json:"defaultFile,omitempty" mapstructure:"defaultFile"`
 	Enabled      *bool             `json:"enabled,omitempty" mapstructure:"enabled"`
-	// Fields maps on-disk path → Record key string, or {key, type}. Do not set with FieldsPreconfigured.
+	// Priority orders sources: higher first, ties by catalog key. Omitted is 0 for every type.
+	Priority int        `json:"priority,omitempty" mapstructure:"priority"`
+	HTTP     HTTPLookup `json:"http,omitempty" mapstructure:"http"`
+	// Fields maps on-disk path (or JSON path) → Record key string, or {key, type}. Do not set with FieldsPreconfigured.
 	Fields map[string]any `json:"fields,omitempty" mapstructure:"fields"`
 	// bound is the resolved FieldMap after Prepare.
 	bound dbwrappers.FieldMap
@@ -282,6 +295,11 @@ func sourceEnabled(entry DatabaseSource) bool {
 	return entry.Enabled == nil || *entry.Enabled
 }
 
+// sourceType is the row databaseType, trimmed and lowercased.
+func sourceType(entry DatabaseSource) string {
+	return strings.ToLower(strings.TrimSpace(entry.DatabaseType))
+}
+
 // boolPtr is a *bool for catalog Enabled literals.
 func boolPtr(v bool) *bool {
 	return &v
@@ -392,11 +410,11 @@ func applyTempAutoUpdateDir(cfg *Config, logger *slog.Logger) {
 	cfg.DatabaseAutoUpdateDir = dir
 }
 
-// enabledURLNeedsDir reports whether an enabled catalog row has a URL.
+// enabledURLNeedsDir reports whether an enabled catalog row downloads a file. An http row does not.
 func enabledURLNeedsDir(cfg *Config) bool {
 	for _, key := range enabledSourceKeys(cfg) {
 		entry := cfg.DatabaseSources[key]
-		if strings.TrimSpace(entry.URL) != "" {
+		if sourceType(entry) != dbwrappers.TypeHTTP && strings.TrimSpace(entry.URL) != "" {
 			return true
 		}
 	}
@@ -406,6 +424,16 @@ func enabledURLNeedsDir(cfg *Config) bool {
 // validateDatabaseSources normalizes rows and checks enabled format/fields.
 func validateDatabaseSources(cfg *Config) error {
 	for name, entry := range cfg.DatabaseSources {
+		if sourceType(entry) == dbwrappers.TypeHTTP {
+			if entry.Archive != "" || entry.Path != "" || entry.DefaultFile != "" {
+				return fmt.Errorf("databaseSources.%s: archive, path and defaultFile are not valid with databaseType %s", name, dbwrappers.TypeHTTP)
+			}
+			// The rest is checked below, once the row is enabled.
+			continue
+		}
+		if entry.HTTP != (HTTPLookup{}) {
+			return fmt.Errorf("databaseSources.%s: http.timeout and http.maxIPsPerRequest are only valid with databaseType %s", name, dbwrappers.TypeHTTP)
+		}
 		c := dbsource.Config{
 			Key:          name,
 			URL:          entry.URL,
@@ -422,13 +450,20 @@ func validateDatabaseSources(cfg *Config) error {
 	}
 	for _, key := range enabled {
 		entry := cfg.DatabaseSources[key]
-		databaseType := strings.ToLower(strings.TrimSpace(entry.DatabaseType))
-		if databaseType != dbsource.TypeBIN && databaseType != dbsource.TypeMMDB {
+		databaseType := sourceType(entry)
+		switch databaseType {
+		case dbsource.TypeBIN, dbsource.TypeMMDB, dbwrappers.TypeHTTP:
+		default:
 			return fmt.Errorf("databaseSources.%s: unknown or empty databaseType %q", key, entry.DatabaseType)
 		}
 		fields, err := resolveSourceFields(entry, databaseType)
 		if err != nil {
 			return fmt.Errorf("databaseSources.%s: %w", key, err)
+		}
+		if databaseType == dbwrappers.TypeHTTP {
+			if err := validateHTTPSource(entry, fields); err != nil {
+				return fmt.Errorf("databaseSources.%s: %w", key, err)
+			}
 		}
 		// Expand the preset into Fields. Clear the name so a later Prepare is not both-set.
 		entry.DatabaseType = databaseType
@@ -438,6 +473,44 @@ func validateDatabaseSources(cfg *Config) error {
 		cfg.DatabaseSources[key] = entry
 	}
 	return nil
+}
+
+// validateHTTPSource checks the URL, timeout, and paths of an enabled http row.
+func validateHTTPSource(entry DatabaseSource, fields dbwrappers.FieldMap) error {
+	if entry.HTTP.MaxIPsPerRequest < 0 {
+		return fmt.Errorf("http.maxIPsPerRequest must be a positive number")
+	}
+	httpCfg, err := httpSourceConfig("", entry)
+	if err != nil {
+		return err
+	}
+	return dbwrappers.ValidateHTTP(httpCfg, fields)
+}
+
+// httpMaxIPs is the client IPs one request may have before an http row denies it.
+func httpMaxIPs(entry DatabaseSource) int {
+	if entry.HTTP.MaxIPsPerRequest == 0 {
+		return dbwrappers.DefaultHTTPMaxIPs
+	}
+	return entry.HTTP.MaxIPsPerRequest
+}
+
+// httpSourceConfig builds the HTTP source settings of one catalog row.
+func httpSourceConfig(key string, entry DatabaseSource) (dbwrappers.HTTPConfig, error) {
+	timeout := dbwrappers.DefaultHTTPTimeout
+	if raw := strings.TrimSpace(entry.HTTP.Timeout); raw != "" {
+		parsed, err := time.ParseDuration(raw)
+		if err != nil || parsed <= 0 {
+			return dbwrappers.HTTPConfig{}, fmt.Errorf("http.timeout %q is not a positive duration (for example 750ms)", raw)
+		}
+		timeout = parsed
+	}
+	return dbwrappers.HTTPConfig{
+		Key:     key,
+		URL:     strings.TrimSpace(entry.URL),
+		Headers: entry.Headers,
+		Timeout: timeout,
+	}, nil
 }
 
 // resolveSourceFields expands a preset or validates an operator map. Both set is an error.

@@ -632,6 +632,32 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
         }
     }
 
+    Context "HTTP lookup source" {
+        It "Should prefer the higher-priority HTTP service over the local BIN" {
+            $response = (curl -s -H "X-Real-IP: $($script:TestIPs.US_Google_DNS)" "$script:BaseUrl/httpsource") -join "`n"
+            $response | Should -Match "X-Ipcountry:\s*NZ"
+            $response | Should -Match "X-Geo-City:\s*Wellington"
+        }
+
+        It "Should fall back to the local BIN when the service has no answer" {
+            $response = (curl -s -H "X-Real-IP: $($script:TestIPs.German_IP)" "$script:BaseUrl/httpsource") -join "`n"
+            $response | Should -Match "X-Ipcountry:\s*DE"
+            $response | Should -Match "X-Geo-City:\s*null"
+        }
+
+        It "Should treat a redirect from the service as a failure" {
+            # Only Yaegi can fail here: it panicked in the redirect callback.
+            $response = (curl -s -H "X-Real-IP: 85.214.132.117" "$script:BaseUrl/httpsource") -join "`n"
+            $response | Should -Match "X-Ipcountry:\s*DE"
+        }
+
+        It "Should ignore the IPs over http.maxIPsPerRequest" {
+            # No source knows the first three; the fourth would be NZ.
+            $response = (curl -s -H "X-Real-IP: 203.0.113.1,203.0.113.2,203.0.113.3,8.8.8.8" "$script:BaseUrl/httpsource") -join "`n"
+            $response | Should -Match "X-Ipcountry:\s*null"
+        }
+    }
+
     Context "MaxMind dummy Country provider" {
         It "Should block dummy CN IP" {
             $headers = @{ "X-Real-IP" = $script:TestIPs.MaxMindDummyCN }
