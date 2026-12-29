@@ -13,7 +13,7 @@ Priority: P3 — missing capability with a workaround (a local database); no cur
 An http row sends one GET per lookup to its `url`, with `{ip}` replaced by the client IP the plugin already chose, and maps the response through the same `fields` map as the other formats: dotted JSON paths, or `$body` for plain text. The request ends within `http.timeout` (750ms by default), follows no redirects, and never sends private addresses. Values are checked before they become request headers.
 
 `Combined`, the merge step, now owns three rules:
-- Order: higher `priority` first, then the row key. The default is 0 for files and -100 for http, so existing configurations keep their order.
+- Order: higher `priority` first, then the row key. An omitted priority is 0 for every type, so existing configurations keep their order.
 - Skipping: a row is called only while a field it maps, and the middleware uses, is still empty.
 - Failure: unchanged. A failed source is skipped when another one answers; when none does, `banIfError` decides.
 

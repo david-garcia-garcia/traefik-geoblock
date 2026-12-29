@@ -9,9 +9,6 @@ import (
 	"time"
 )
 
-// intPtr is a *int for catalog Priority literals.
-func intPtr(v int) *int { return &v }
-
 // newGeoService answers every lookup with status and body and counts the requests.
 func newGeoService(t *testing.T, status int, body string) (rowURL string, calls *int32) {
 	t.Helper()
@@ -26,7 +23,7 @@ func newGeoService(t *testing.T, status int, body string) (rowURL string, calls 
 }
 
 // httpRow is an http catalog row that maps country and city.
-func httpRow(rowURL string, priority *int) DatabaseSource {
+func httpRow(rowURL string, priority int) DatabaseSource {
 	return DatabaseSource{
 		DatabaseType: "http",
 		URL:          rowURL,
@@ -40,7 +37,7 @@ func TestHTTPSource_InPlugin(t *testing.T) {
 	tests := []struct {
 		name        string
 		localSource bool
-		priority    *int
+		priority    int
 		enrichCity  bool
 		status      int
 		body        string
@@ -50,17 +47,17 @@ func TestHTTPSource_InPlugin(t *testing.T) {
 	}{
 		{name: "only source", status: 200, body: `{"country":"ES"}`, wantStatus: http.StatusTeapot, wantCountry: "ES", wantCalls: 1},
 		{name: "only source down is banned", status: 500, wantStatus: http.StatusForbidden, wantCountry: UnknownCountryAlias, wantCalls: 1},
-		{name: "local first by default", localSource: true, status: 200, body: `{"country":"ES"}`, wantStatus: http.StatusTeapot, wantCountry: "US", wantCalls: 0},
-		{name: "asked for a used key local lacks", localSource: true, enrichCity: true, status: 200, body: `{"country":"ES","city":"Madrid"}`, wantStatus: http.StatusTeapot, wantCountry: "US", wantCalls: 1},
-		{name: "higher priority goes first", localSource: true, priority: intPtr(10), status: 200, body: `{"country":"ES"}`, wantStatus: http.StatusTeapot, wantCountry: "ES", wantCalls: 1},
-		{name: "local answers when it is down", localSource: true, priority: intPtr(10), status: 500, wantStatus: http.StatusTeapot, wantCountry: "US", wantCalls: 1},
+		{name: "same priority goes by key", localSource: true, status: 200, body: `{"country":"ES"}`, wantStatus: http.StatusTeapot, wantCountry: "ES", wantCalls: 1},
+		{name: "lower priority is not asked", localSource: true, priority: -1, status: 200, body: `{"country":"ES"}`, wantStatus: http.StatusTeapot, wantCountry: "US", wantCalls: 0},
+		{name: "asked for a used key local lacks", localSource: true, priority: -1, enrichCity: true, status: 200, body: `{"country":"ES","city":"Madrid"}`, wantStatus: http.StatusTeapot, wantCountry: "US", wantCalls: 1},
+		{name: "higher priority goes first", localSource: true, priority: 10, status: 200, body: `{"country":"ES"}`, wantStatus: http.StatusTeapot, wantCountry: "ES", wantCalls: 1},
+		{name: "local answers when it is down", localSource: true, priority: 10, status: 500, wantStatus: http.StatusTeapot, wantCountry: "US", wantCalls: 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rowURL, calls := newGeoService(t, tt.status, tt.body)
 			sources := map[string]DatabaseSource{
 				DefaultIP2LocationCatalogKey: {Enabled: boolPtr(false)},
-				// Sorts before "seed": only priority can place it after.
 				"api": httpRow(rowURL, tt.priority),
 			}
 			if tt.localSource {
@@ -120,7 +117,7 @@ func TestHTTPSource_RowSettingsReachTheRequest(t *testing.T) {
 	}))
 	defer srv.Close()
 	for path, wantErr := range map[string]bool{"/fast/{ip}": false, "/slow/{ip}": true} {
-		row := httpRow(srv.URL+path, nil)
+		row := httpRow(srv.URL+path, 0)
 		row.Headers = map[string]string{"Authorization": "Bearer k"}
 		if wantErr {
 			row.HTTP.Timeout = "50ms"
@@ -144,7 +141,7 @@ func TestHTTPSource_RowSettingsReachTheRequest(t *testing.T) {
 }
 
 func TestPrepare_HTTPRow(t *testing.T) {
-	valid := func() DatabaseSource { return httpRow("https://geo.example/{ip}", nil) }
+	valid := func() DatabaseSource { return httpRow("https://geo.example/{ip}", 0) }
 	tests := []struct {
 		name    string
 		change  func(row *DatabaseSource)
@@ -199,7 +196,7 @@ func TestPrepare_HTTPRow(t *testing.T) {
 
 func TestOpenCatalogSources_UnusedHTTPRowIsNotOpened(t *testing.T) {
 	rowURL, _ := newGeoService(t, http.StatusOK, `{}`)
-	row := httpRow(rowURL, nil)
+	row := httpRow(rowURL, 0)
 	row.Fields = map[string]any{"city": "city"}
 	_, err := newTestPlugin(holdCtx(t), &Config{
 		DisallowedStatusCode: http.StatusForbidden,

@@ -50,13 +50,6 @@ const (
 	remoteAddressHeader = "remoteAddress"
 )
 
-// Default priority of a databaseSources row that omits it.
-const (
-	defaultFilePriority = 0
-	// defaultHTTPPriority keeps an http row behind local files unless the operator says otherwise.
-	defaultHTTPPriority = -100
-)
-
 // Mode is the Traefik Config field that selects lookup, block, both, or pass-through.
 const (
 	ModeDisabled       = "disabled"
@@ -141,8 +134,8 @@ type DatabaseSource struct {
 	Path         string            `json:"path,omitempty" mapstructure:"path"`
 	DefaultFile  string            `json:"defaultFile,omitempty" mapstructure:"defaultFile"`
 	Enabled      *bool             `json:"enabled,omitempty" mapstructure:"enabled"`
-	// Priority orders sources: higher first, ties by catalog key. Omitted is 0, or -100 for http.
-	Priority *int       `json:"priority,omitempty" mapstructure:"priority"`
+	// Priority orders sources: higher first, ties by catalog key. Omitted is 0 for every type.
+	Priority int        `json:"priority,omitempty" mapstructure:"priority"`
 	HTTP     HTTPLookup `json:"http,omitempty" mapstructure:"http"`
 	// Fields maps on-disk path (or JSON path) → Record key string, or {key, type}. Do not set with FieldsPreconfigured.
 	Fields map[string]any `json:"fields,omitempty" mapstructure:"fields"`
@@ -303,17 +296,6 @@ func sourceEnabled(entry DatabaseSource) bool {
 // sourceType is the row databaseType, trimmed and lowercased.
 func sourceType(entry DatabaseSource) string {
 	return strings.ToLower(strings.TrimSpace(entry.DatabaseType))
-}
-
-// sourcePriority is the operator priority, or the default for the row's databaseType.
-func sourcePriority(entry DatabaseSource) int {
-	if entry.Priority != nil {
-		return *entry.Priority
-	}
-	if sourceType(entry) == dbwrappers.TypeHTTP {
-		return defaultHTTPPriority
-	}
-	return defaultFilePriority
 }
 
 // boolPtr is a *bool for catalog Enabled literals.

@@ -260,7 +260,7 @@ func openCatalogSources(ctx context.Context, cfg *Config, ownerName string, enri
 	var sources []dbprovider.Named
 	for _, key := range enabledSourceKeys(cfg) {
 		entry := cfg.DatabaseSources[key]
-		source := dbprovider.Named{Key: key, Priority: sourcePriority(entry), FillKeys: usedRecordKeys(entry.bound, enrich)}
+		source := dbprovider.Named{Key: key, Priority: entry.Priority, FillKeys: usedRecordKeys(entry.bound, enrich)}
 		if sourceType(entry) == dbwrappers.TypeHTTP {
 			if len(source.FillKeys) == 0 {
 				logger.Warn("http source maps no field this middleware uses; it is not queried", "key", key)

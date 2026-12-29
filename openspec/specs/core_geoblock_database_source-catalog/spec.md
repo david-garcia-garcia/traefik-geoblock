@@ -160,12 +160,12 @@ The Record SHALL have keys `latitude` and `longitude`. `requestHeaderEnrich` and
 - **THEN** its Field map has no `latitude` or `longitude` path
 
 ### Requirement: Source priority
-A row MAY set an integer `priority`. A higher priority SHALL be visited first. Equal priorities SHALL be visited in lexicographic catalog-key order. An omitted priority SHALL be `0` for `bin` and `mmdb` rows and `-100` for `http` rows.
+A row MAY set an integer `priority`. A higher priority SHALL be visited first. Equal priorities SHALL be visited in lexicographic catalog-key order. An omitted priority SHALL be `0` for every `databaseType`.
 
 #### Scenario: Higher priority wins
 - **WHEN** enabled sources `a` (priority omitted) and `z` (priority `10`) both return a country
 - **THEN** the merged country is the value from `z`
 
-#### Scenario: HTTP row goes last by default
+#### Scenario: Omitted priority does not depend on the type
 - **WHEN** an `http` row `api` and a `bin` row `local` omit `priority`
-- **THEN** `local` is visited before `api`
+- **THEN** `api` is visited before `local`, because its key sorts first

@@ -291,7 +291,7 @@ Token and account downloads are operator rows (any key name). Set `archive` on p
 
 Any row accepts an integer `priority`. The highest is consulted first. A later source only fills the fields that are still empty, and is not consulted when it has nothing left to add. Rows with the same priority go in alphabetical order of their key.
 
-An omitted `priority` is `0` for `bin` and `mmdb`, and `-100` for `http`, so local databases go before external services unless you say otherwise.
+An omitted `priority` is `0` for every type, so without it the order is alphabetical by key. The order in which you write the rows does not matter.
 
 ### HTTP lookup services
 
@@ -317,7 +317,7 @@ databaseSources:
 
 `fieldsPreconfigured`, `archive`, `path` and `defaultFile` do not apply to an `http` row.
 
-To use a local database and ask the service only for what it lacks, leave both enabled. To prefer the service and keep the local database as a fallback, raise its priority:
+To use a local database and ask the service only for what it lacks, leave both enabled and give the service a negative `priority`. To prefer the service and keep the local database as a fallback, give it a positive one:
 
 ```yaml
 requestHeaderEnrich:

@@ -13,7 +13,7 @@ Country, region, city, ISP, domain, and ASN for one IP. Lookup writes country on
 Traefik map of request header name → metadata key (`country`, `country_name`, `continent`, `continent_code`, `region`, `city`, `latitude`, `longitude`, `isp`, `domain`, `asn`).
 
 **Priority**:
-The order in which Lookup asks the catalog rows: higher first, equal values by catalog key. Omitted is 0 for `bin` / `mmdb` and -100 for `http`.
+The order in which Lookup asks the catalog rows: higher first, equal values by catalog key. Omitted is 0 for every type.
 _Avoid_: weight (a traffic share in Traefik); renaming a row to move it
 
 **FillKeys**:

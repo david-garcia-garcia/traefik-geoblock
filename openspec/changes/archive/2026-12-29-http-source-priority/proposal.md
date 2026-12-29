@@ -5,7 +5,7 @@ Every catalog source is a local database file, so an operator whose geo data sit
 ## What Changes
 
 - `databaseType: http`: a GET to the row `url` (with `{ip}`) per lookup, `headers` sent, `fields` mapping JSON paths (or `$body`) to Record keys, `http.timeout` (default 750ms).
-- `priority` on any row: higher first, ties by key. Omitted is 0 for `bin` / `mmdb` and -100 for `http`.
+- `priority` on any row: higher first, ties by key. Omitted is 0 for every type.
 - A row is called only while a key it can supply, and that the middleware uses, is still empty.
 - An http failure is skipped when another source answers, like any other source failure. When none answers, `banIfError` applies.
 
