@@ -124,6 +124,23 @@ type HTTPLookup struct {
 	Timeout string `json:"timeout,omitempty" mapstructure:"timeout"`
 	// MaxIPsPerRequest denies a request with more client IPs to evaluate. 0 is dbwrappers.DefaultHTTPMaxIPs.
 	MaxIPsPerRequest int `json:"maxIPsPerRequest,omitempty" mapstructure:"maxIPsPerRequest"`
+	// CacheTTL is how long an answer is kept, as a Go duration. Empty is dbwrappers.DefaultHTTPCacheTTL; 0 turns the cache off.
+	CacheTTL string `json:"cacheTTL,omitempty" mapstructure:"cacheTTL"`
+	// CacheMaxEntries caps the IPs kept in memory. 0 is dbwrappers.DefaultHTTPCacheMaxEntries.
+	CacheMaxEntries int `json:"cacheMaxEntries,omitempty" mapstructure:"cacheMaxEntries"`
+	// Redis is an optional second cache layer, shared by every Traefik instance that uses it.
+	Redis HTTPRedis `json:"redis,omitempty" mapstructure:"redis"`
+}
+
+// HTTPRedis is the http.redis block. An empty Address means no Redis.
+type HTTPRedis struct {
+	// Address is host:port.
+	Address  string `json:"address,omitempty" mapstructure:"address"`
+	Username string `json:"username,omitempty" mapstructure:"username"`
+	Password string `json:"password,omitempty" mapstructure:"password"`
+	Database int    `json:"database,omitempty" mapstructure:"database"`
+	// TLS connects with TLS and checks the certificate against the system roots.
+	TLS bool `json:"tls,omitempty" mapstructure:"tls"`
 }
 
 // DatabaseSource is one catalog row: file or service location, format, column map, order, and enabled.
@@ -432,7 +449,7 @@ func validateDatabaseSources(cfg *Config) error {
 			continue
 		}
 		if entry.HTTP != (HTTPLookup{}) {
-			return fmt.Errorf("databaseSources.%s: http.timeout and http.maxIPsPerRequest are only valid with databaseType %s", name, dbwrappers.TypeHTTP)
+			return fmt.Errorf("databaseSources.%s: the http settings (http.timeout, http.maxIPsPerRequest, http.cacheTTL, http.cacheMaxEntries, http.redis) are only valid with databaseType %s", name, dbwrappers.TypeHTTP)
 		}
 		c := dbsource.Config{
 			Key:          name,
@@ -505,11 +522,33 @@ func httpSourceConfig(key string, entry DatabaseSource) (dbwrappers.HTTPConfig, 
 		}
 		timeout = parsed
 	}
+	cacheTTL := dbwrappers.DefaultHTTPCacheTTL
+	if raw := strings.TrimSpace(entry.HTTP.CacheTTL); raw != "" {
+		parsed, err := time.ParseDuration(raw)
+		if err != nil {
+			return dbwrappers.HTTPConfig{}, fmt.Errorf("http.cacheTTL %q is not a duration (for example 24h)", raw)
+		}
+		cacheTTL = parsed
+	}
+	cacheMaxEntries := entry.HTTP.CacheMaxEntries
+	if cacheMaxEntries == 0 {
+		cacheMaxEntries = dbwrappers.DefaultHTTPCacheMaxEntries
+	}
 	return dbwrappers.HTTPConfig{
 		Key:     key,
 		URL:     strings.TrimSpace(entry.URL),
 		Headers: entry.Headers,
 		Timeout: timeout,
+
+		CacheTTL:        cacheTTL,
+		CacheMaxEntries: cacheMaxEntries,
+		Redis: dbwrappers.HTTPRedisConfig{
+			Address:  strings.TrimSpace(entry.HTTP.Redis.Address),
+			Username: entry.HTTP.Redis.Username,
+			Password: entry.HTTP.Redis.Password,
+			Database: entry.HTTP.Redis.Database,
+			TLS:      entry.HTTP.Redis.TLS,
+		},
 	}, nil
 }
 

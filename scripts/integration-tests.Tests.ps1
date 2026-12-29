@@ -651,6 +651,15 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
             $response | Should -Match "X-Ipcountry:\s*DE"
         }
 
+        It "Should ask the service once and keep the answer in Redis" {
+            1..5 | ForEach-Object { curl -s -o /dev/null -H "X-Real-IP: $($script:TestIPs.US_Google_DNS)" "$script:BaseUrl/httpsource" }
+            $calls = @(docker logs seed-http 2>&1 | Select-String -SimpleMatch "GET /geo/8.8.8.8.json")
+            $calls.Count | Should -Be 1
+            $keys = @(docker exec valkey valkey-cli --scan --pattern "geoblock:http:v1:*:8.8.8.8")
+            $keys.Count | Should -Be 1
+            docker exec valkey valkey-cli get $keys[0] | Should -Match "NZ"
+        }
+
         It "Should ignore the IPs over http.maxIPsPerRequest" {
             # No source knows the first three; the fourth would be NZ.
             $response = (curl -s -H "X-Real-IP: 203.0.113.1,203.0.113.2,203.0.113.3,8.8.8.8" "$script:BaseUrl/httpsource") -join "`n"

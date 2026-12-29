@@ -131,8 +131,9 @@ func TestHTTPSource_AddressFormsFromProxies(t *testing.T) {
 		_, _ = rw.Write([]byte("CH"))
 	}))
 	t.Cleanup(srv.Close)
-	handler, err := newRoute(holdCtx(t), &noopHandler{},
-		swissOnlyConfig(map[string]DatabaseSource{"api": textRow(srv.URL + "/{ip}")}), pluginName)
+	row := textRow(srv.URL + "/{ip}")
+	row.HTTP.CacheTTL = "0" // Several cases are the same address.
+	handler, err := newRoute(holdCtx(t), &noopHandler{}, swissOnlyConfig(map[string]DatabaseSource{"api": row}), pluginName)
 	if err != nil {
 		t.Fatal(err)
 	}

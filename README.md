@@ -316,6 +316,10 @@ databaseSources:
 | `fields` | Dotted JSON path to field (`location.country.code: country`, `subdivisions.0.name: region`). For a plain-text response use `$body: country` (`$$body` in Docker Compose labels). Docker labels split keys at dots, so nested paths need YAML configuration. |
 | `http.timeout` | Limit for each request, as a duration. Default `750ms`. |
 | `http.maxIPsPerRequest` | A client request with more public IPs to evaluate than this is blocked without calling the service. Default `10`. Private and loopback IPs do not count; IPs in `allowedIPBlocks` do. With several `http` rows, the lowest value applies. |
+| `http.cacheTTL` | How long an answer is reused, as a duration. Default `24h`. `0` turns the cache off. |
+| `http.cacheMaxEntries` | IPs kept in memory; the least recently used is dropped first. Default `10000`. |
+| `http.redis.address` | `host:port` of an optional Redis or Valkey, shared by your Traefik instances. See [Cache](#cache). |
+| `http.redis.username`, `http.redis.password`, `http.redis.database`, `http.redis.tls` | Optional. `tls: true` checks the certificate against the system roots. |
 
 `fieldsPreconfigured`, `archive`, `path` and `defaultFile` do not apply to an `http` row.
 
@@ -336,6 +340,34 @@ databaseSources:
       country_code: country
       city_name: city
 ```
+
+#### Cache
+
+Answers are cached in memory for `http.cacheTTL`. Middlewares whose rows have the same key and settings share one cache, and it survives a configuration reload.
+
+With several Traefik instances, or to keep answers across restarts, add Redis:
+
+```yaml
+databaseSources:
+  geojs:
+    databaseType: http
+    url: "https://get.geojs.io/v1/ip/country/{ip}.json"
+    fields:
+      country: country
+    http:
+      cacheTTL: 24h
+      redis:
+        address: "redis:6379"
+        password: "YOUR_PASSWORD"
+```
+
+- **Failures and answers without a country are kept for 10 seconds**, in memory only. An outage does not make every request wait for `http.timeout`, but a client that hit a failure gets the same result for up to 10 seconds.
+- **Redis is never required.** If it fails, memory and the service are used, and a warning is logged when it goes down. Each command is limited to 250 ms, so when Redis stops answering the first few uncached requests can take up to 0.5 s longer; after that it is only retried now and then.
+- **With Redis, memory keeps an answer for at most 10 minutes** before reading Redis again.
+- **Client IPs are stored in Redis**, in the key, until `http.cacheTTL` ends. Protect access to it: whoever can write there can change a client's country.
+- **Changing `url`, `headers` or `fields` starts an empty cache.** Old Redis keys (`geoblock:http:v1:…`) expire on their own.
+- Simultaneous first requests from one IP can each call the service.
+- Some providers limit how long you may store their answers. Check their terms and lower `http.cacheTTL` if needed.
 
 #### Common providers
 
@@ -382,7 +414,7 @@ databaseSources:
 #### Before you enable one
 
 
-- **There is no cache yet.** The service is called on every request that needs it, so its latency is added to the request and its quota is spent. It is not called when earlier sources already filled every field you use.
+- **The first request from each IP waits for the service.** Later ones use the [cache](#cache). The service is not called when earlier sources already filled every field you use.
 - **It also runs for traffic that is never blocked** (`ignoreVerbs`, excluded paths, `bypassHeaders`, allowed CIDRs), because enrichment comes first.
 - **If it is your only source, a failure follows `banIfError`.** With the default `true`, clients are blocked while the service is down. If another source answers, the failure is only logged; when that source does not know the country either, it is an unknown country and `defaultAllow` decides. A failure is a connection error, a timeout, a status other than 200, a body that is not JSON (unless you use `$body`) or is over 64 KiB, or a country that is not a two-letter code. Redirects are not followed.
 - **Use `ipHeaderStrategy: RightmostUntrusted`.** With `CheckAll`, a client can list several addresses in `X-Forwarded-For` and each one becomes a call, one after another, up to `http.maxIPsPerRequest`. `CheckFirstNonePrivate` does the same while the service is failing. Over that limit, `enrichandblock` blocks the request even if `banIfError` is `false`. `enrich` cannot block, so it looks up the first IPs within the limit and ignores the rest. If they have no country it writes `null`, and the `block` middleware after it applies `banIfError`.

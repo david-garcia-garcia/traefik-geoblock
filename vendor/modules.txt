@@ -1,7 +1,11 @@
-# github.com/david-garcia-garcia/traefik-middleware-utilities v1.0.8
+# github.com/david-garcia-garcia/traefik-middleware-utilities v1.0.18
 ## explicit; go 1.21
+github.com/david-garcia-garcia/traefik-middleware-utilities/backendbackoff
 github.com/david-garcia-garcia/traefik-middleware-utilities/iplookup
+github.com/david-garcia-garcia/traefik-middleware-utilities/layeredcache
+github.com/david-garcia-garcia/traefik-middleware-utilities/lru
 github.com/david-garcia-garcia/traefik-middleware-utilities/reclaim
+github.com/david-garcia-garcia/traefik-middleware-utilities/simpleredis
 # github.com/ip2location/ip2location-go/v9 v9.7.1
 ## explicit; go 1.14
 github.com/ip2location/ip2location-go/v9

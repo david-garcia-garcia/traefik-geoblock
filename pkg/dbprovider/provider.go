@@ -33,18 +33,19 @@ func MetaKeys() []string {
 
 // Record is the geo metadata for one IP. Country is used for allow/block rules.
 // Latitude and Longitude are decimal strings; empty when the source has none.
+// The JSON names are stored in Redis by the http lookup cache.
 type Record struct {
-	Country       string
-	CountryName   string
-	Continent     string
-	ContinentCode string
-	Region        string
-	City          string
-	Latitude      string
-	Longitude     string
-	Isp           string
-	Domain        string
-	Asn           string
+	Country       string `json:"country,omitempty"`
+	CountryName   string `json:"country_name,omitempty"`
+	Continent     string `json:"continent,omitempty"`
+	ContinentCode string `json:"continent_code,omitempty"`
+	Region        string `json:"region,omitempty"`
+	City          string `json:"city,omitempty"`
+	Latitude      string `json:"latitude,omitempty"`
+	Longitude     string `json:"longitude,omitempty"`
+	Isp           string `json:"isp,omitempty"`
+	Domain        string `json:"domain,omitempty"`
+	Asn           string `json:"asn,omitempty"`
 }
 
 // Field returns the metadata value for key.

@@ -322,11 +322,14 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 		if err != nil {
 			return nil, err
 		}
-		source := dbwrappers.NewHTTPSource(httpCfg, logger)
-		fields := entry.bound
-		return dbprovider.Bind(func(ctx context.Context, ip string) (dbprovider.Record, error) {
-			return source.LookupRecord(ctx, ip, fields)
-		}), nil
+		httpCfg.OwnerPlugin = ownerName
+		httpCfg.OwnerLevel = cfg.LogLevel
+		httpCfg.OwnerFormat = cfg.LogFormat
+		source, err := dbwrappers.OpenHTTP(ctx, httpCfg, entry.bound, logger)
+		if err != nil {
+			return nil, err
+		}
+		return dbprovider.Bind(source.LookupRecord), nil
 	case dbsource.TypeBIN:
 		src := catalogSource(cfg, key, dbsource.TypeBIN)
 		bin, err := dbwrappers.OpenBIN(ctx, dbwrappers.BINConfig{

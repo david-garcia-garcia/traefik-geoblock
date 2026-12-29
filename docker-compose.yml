@@ -45,6 +45,8 @@ services:
     depends_on:
       seed-http:
         condition: service_healthy
+      valkey:
+        condition: service_healthy
 
   # Serves committed seeds on the compose network so /bar auto-update does not
   # hit download.ip2location.com (public LITE can reclassify the Pester DE IP).
@@ -71,6 +73,16 @@ services:
       timeout: 3s
       retries: 15
       start_period: 1s
+
+  # Second cache layer of the /httpsource lookups.
+  valkey:
+    image: valkey/valkey:8-alpine
+    container_name: valkey
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
 
   whoami-foo:
     image: traefik/whoami
@@ -402,6 +414,8 @@ services:
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.priority=10"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.http.timeout=2s"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.http.maxIPsPerRequest=3"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.http.cacheTTL=1h"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.http.redis.address=valkey:6379"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.fields.country=country"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.fields.city=city"
 

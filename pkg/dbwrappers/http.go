@@ -46,6 +46,14 @@ type HTTPConfig struct {
 	URL     string
 	Headers map[string]string
 	Timeout time.Duration
+	// CacheTTL is how long an answer is kept. 0 turns the cache off.
+	CacheTTL        time.Duration
+	CacheMaxEntries int
+	Redis           HTTPRedisConfig
+	// OwnerPlugin, OwnerLevel and OwnerFormat name who logs for a shared source, like BINConfig.
+	OwnerPlugin string
+	OwnerLevel  string
+	OwnerFormat string
 }
 
 // HTTPSource looks IPs up with one GET each. It keeps no state between lookups.
@@ -86,7 +94,7 @@ func ValidateHTTP(cfg HTTPConfig, fields FieldMap) error {
 			return fmt.Errorf("headers %s has a line break or control character in its value", name)
 		}
 	}
-	return nil
+	return validateHTTPCache(cfg)
 }
 
 // validHeaderName reports whether name is an RFC 9110 token. net/http refuses to send anything else.
@@ -125,13 +133,9 @@ func NewHTTPSource(cfg HTTPConfig, logger *slog.Logger) *HTTPSource {
 // because the merge drops it when another source answers. ctx is the client request: when the
 // client leaves, the call ends.
 func (s *HTTPSource) LookupRecord(ctx context.Context, ip string, fields FieldMap) (dbprovider.Record, error) {
-	ipAddr := net.ParseIP(ip)
-	if ipAddr == nil {
-		return dbprovider.Record{}, fmt.Errorf("unable to parse IP address")
-	}
-	// No service knows these, and they describe the operator's network.
-	if !ipAddr.IsGlobalUnicast() || ipAddr.IsPrivate() || isCarrierNAT(ipAddr) {
-		return dbprovider.Record{}, nil
+	ipAddr, err := publicIP(ip)
+	if err != nil || ipAddr == nil {
+		return dbprovider.Record{}, err
 	}
 	rec, err := s.lookup(ctx, ipAddr, fields)
 	if err != nil {
@@ -144,6 +148,19 @@ func (s *HTTPSource) LookupRecord(ctx context.Context, ip string, fields FieldMa
 		return dbprovider.Record{}, fmt.Errorf("http source %s: %w", s.cfg.Key, err)
 	}
 	return rec, nil
+}
+
+// publicIP parses ip. It is nil without an error for an address the service must not be asked about:
+// none knows these, and they describe the operator's network.
+func publicIP(ip string) (net.IP, error) {
+	ipAddr := net.ParseIP(ip)
+	if ipAddr == nil {
+		return nil, fmt.Errorf("unable to parse IP address")
+	}
+	if !ipAddr.IsGlobalUnicast() || ipAddr.IsPrivate() || isCarrierNAT(ipAddr) {
+		return nil, nil
+	}
+	return ipAddr, nil
 }
 
 // isCarrierNAT reports whether ipAddr is in 100.64.0.0/10, shared address space (RFC 6598).
