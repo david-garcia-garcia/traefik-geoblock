@@ -23,14 +23,14 @@ The shared lifecycle already opened a file in place as the fallback when the sta
 Ready for review. 0 items remain.
 
 Priority: P2 — operators with a very large BIN wait at startup, and the workaround loses automatic updates
-Reviewed head: 1546bca
+Reviewed head: 85f1502
 Owner decision: None.
 
 ## Review scores
 | Measure | Result | What it means |
 | --- | --- | --- |
 | Overall readiness | 6/6 | Ready |
-| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52593607257 |
+| CI proof | 6/6 | succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52595620440 |
 | Local tests proof | N/A | remote PR — CI proof covers this |
 | Review resolution | 6/6 | no open PR comments |
 
@@ -40,7 +40,7 @@ Owner decision: None.
 | Branch | 2026-12-29-bin-local-copy-knob pushed | `git` |
 | OpenSpec | bin-local-copy-knob | `openspec/` |
 | Pull request | https://github.com/david-garcia-garcia/traefik-geoblock/pull/117 | pr-host |
-| CI | build 52593607257 succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52593607257 | https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52593607257 |
+| CI | build 52595620440 succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52595620440 | https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52595620440 |
 | Local tests | passed | handoff.yaml localTests |
 | PR comments | no comments | devstate/comments.md |
 
@@ -59,7 +59,7 @@ None.
 None.
 
 ## How this fits together
-Ticket 2026-12-29-bin-local-copy-knob on branch 2026-12-29-bin-local-copy-knob targeting master; PR https://github.com/david-garcia-garcia/traefik-geoblock/pull/117; CI build 52593607257 succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52593607257.
+Ticket 2026-12-29-bin-local-copy-knob on branch 2026-12-29-bin-local-copy-knob targeting master; PR https://github.com/david-garcia-garcia/traefik-geoblock/pull/117; CI build 52595620440 succeeded https://github.com/david-garcia-garcia/traefik-geoblock/actions/runs/52595620440.
 
 ## Explore Decisions
 None.
@@ -85,7 +85,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 1546bca1e406ea3cc2d6e94b6eb7e374271113ac | Card must match the branch you measured |
+| Reviewed head | 85f150211ee238bc76980fd22b72a0088e471f7e | Card must match the branch you measured |
 
 ### Stored data model
 None.
