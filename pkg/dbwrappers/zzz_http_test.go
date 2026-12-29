@@ -307,3 +307,29 @@ func TestHTTPSource_MalformedResponseOmitsItsContent(t *testing.T) {
 		}
 	}
 }
+
+func TestValidateHTTP_Headers(t *testing.T) {
+	for _, tt := range []struct {
+		name, value string
+		valid       bool
+	}{
+		{"X-Api-Key", "abc", true},
+		{"Bad Name", "abc", false},
+		{"", "abc", false},
+		{"Authorization", "Bearer secret\n", false},
+	} {
+		err := ValidateHTTP(HTTPConfig{URL: "https://geo.example/{ip}", Headers: map[string]string{tt.name: tt.value}},
+			FieldMap{"country": {Key: dbprovider.MetaCountry}})
+		if (err == nil) != tt.valid || (err != nil && strings.Contains(err.Error(), "secret")) {
+			t.Errorf("%q=%q: got %v", tt.name, tt.value, err)
+		}
+	}
+}
+
+func TestIsCarrierNAT(t *testing.T) {
+	for ip, want := range map[string]bool{"100.63.255.255": false, "100.64.0.0": true, "100.127.255.255": true, "100.128.0.0": false} {
+		if got := isCarrierNAT(net.ParseIP(ip)); got != want {
+			t.Errorf("%s: got %v want %v", ip, got, want)
+		}
+	}
+}

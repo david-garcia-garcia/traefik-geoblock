@@ -95,7 +95,7 @@ Format `{action}:{reason}`. These are the values on `X-Geoblock-Decision` (or wh
 | `block:blocked_ip_block` | CIDR in `blockedIPBlocks` or `blockedIPBlocksDir` | Known bad range |
 | `block:blocked_country` | Country is in `blockedCountries` | Request from a blocked region |
 | `block:default_allow` | No rule matched and `defaultAllow` is false | Unknown country, strict config |
-| `block:too_many_ips` | The request has more public client IPs than `http.maxIPsPerRequest`. Only with an `http` source. | 50 addresses in `X-Forwarded-For` |
+| `block:too_many_ips` | The request has more public client IPs than `http.maxIPsPerRequest`. Only with an `http` source and `CheckAll` or `CheckFirstNonePrivate`. | 50 addresses in `X-Forwarded-For` |
 | `block:error` | Lookup failed, or `countryHeader` is missing/`null` in `block` mode, and `banIfError` is true. A skip reason above wins over a failed lookup. | Database lookup failure |
 
 ### Enrich configuration
@@ -604,7 +604,7 @@ excludedPathsRegex: "^[^/]*/(health|ready|live)$"
 3. `enrich` / `enrichandblock` → lookup and write `countryHeader` + `requestHeaderEnrich`
 4. `enrich` (no block) → pass through
 5. Skip blocking (enrichment already done): `ignoreVerbs`, then `includedPathsRegex` miss, then `excludedPathsRegex` match, then `bypassHeaders`
-6. More public client IPs than `http.maxIPsPerRequest` (`enrichandblock` with an `http` source) → `block:too_many_ips`
+6. More public client IPs than `http.maxIPsPerRequest` (`enrichandblock` with an `http` source and `CheckAll` or `CheckFirstNonePrivate`) → `block:too_many_ips`
 7. Lookup failed and `banIfError` → `block:error`
 8. `block` / `enrichandblock` → private and CIDR per selected IP, then country from `countryHeader`
 9. `defaultAllow` if no country rule matched

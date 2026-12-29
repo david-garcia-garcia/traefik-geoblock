@@ -77,7 +77,27 @@ func ValidateHTTP(cfg HTTPConfig, fields FieldMap) error {
 	if _, ok := fields[httpBodyPath]; ok && len(fields) > 1 {
 		return fmt.Errorf("fields path %s cannot be combined with other paths", httpBodyPath)
 	}
+	for name, value := range cfg.Headers {
+		if !validHeaderName(name) {
+			return fmt.Errorf("headers has an invalid name %q", name)
+		}
+		// The value may be a token, so it is not quoted.
+		if strings.IndexFunc(value, func(r rune) bool { return r != '\t' && unicode.IsControl(r) }) >= 0 {
+			return fmt.Errorf("headers %s has a line break or control character in its value", name)
+		}
+	}
 	return nil
+}
+
+// validHeaderName reports whether name is an RFC 9110 token. net/http refuses to send anything else.
+func validHeaderName(name string) bool {
+	for _, r := range name {
+		alphanumeric := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
+		if !alphanumeric && !strings.ContainsRune("!#$%&'*+-.^_`|~", r) {
+			return false
+		}
+	}
+	return name != ""
 }
 
 // NewHTTPSource returns a source for a config ValidateHTTP accepted.
@@ -88,7 +108,8 @@ func NewHTTPSource(cfg HTTPConfig, logger *slog.Logger) *HTTPSource {
 	client := &http.Client{
 		Timeout: cfg.Timeout,
 		// Row headers may carry credentials, and Go sends custom headers to the redirect target.
-		CheckRedirect: func(*http.Request, []*http.Request) error {
+		// The parameters are named because Yaegi panics on this call when they are not.
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
 	}

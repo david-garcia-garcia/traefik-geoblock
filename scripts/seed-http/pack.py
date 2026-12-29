@@ -14,6 +14,8 @@ LITE_BIN = "IP2LOCATION-LITE-DB1.IPV6.BIN"
 GEO_ANSWERS = {
     "8.8.8.8": {"country": "nz", "city": "Wellington"},
 }
+# A German address, so the fallback to the local BIN is visible.
+REDIRECT_IP = "85.214.132.117"
 
 
 def main() -> None:
@@ -30,6 +32,8 @@ def main() -> None:
     geo.mkdir(exist_ok=True)
     for ip, answer in GEO_ANSWERS.items():
         (geo / f"{ip}.json").write_text(json.dumps(answer), encoding="utf-8")
+    # nginx answers a directory without its trailing slash with a redirect.
+    (geo / f"{REDIRECT_IP}.json").mkdir(exist_ok=True)
 
 
 if __name__ == "__main__":

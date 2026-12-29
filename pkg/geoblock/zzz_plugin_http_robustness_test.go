@@ -88,7 +88,9 @@ func TestHTTPSource_FailsOverToAnotherService(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			first := textRow(firstURL)
 			first.Priority = 10
-			first.HTTP.Timeout = "50ms"
+			if name == "slow" {
+				first.HTTP.Timeout = "50ms"
+			}
 			handler, err := newRoute(holdCtx(t), &noopHandler{},
 				swissOnlyConfig(map[string]DatabaseSource{"first": first, "second": textRow(works)}), pluginName)
 			if err != nil {
@@ -403,5 +405,37 @@ func TestHTTPSource_ClientLeavesDuringLookup(t *testing.T) {
 	}
 	if backendCalled || rr.Code != statusClientClosedRequest {
 		t.Errorf("backend called %v, status %d", backendCalled, rr.Code)
+	}
+}
+
+// The lowest limit of the http rows applies, a skip rule wins over it, and the reason is reported.
+func TestHTTPSource_LimitAcrossRowsAndSkipRules(t *testing.T) {
+	rowURL, calls := newGeoService(t, http.StatusOK, "CH")
+	for _, limits := range [][2]int{{1, 5}, {5, 1}} {
+		first, second := textRow(rowURL), textRow(rowURL)
+		first.HTTP.MaxIPsPerRequest, second.HTTP.MaxIPsPerRequest = limits[0], limits[1]
+		cfg := swissOnlyConfig(map[string]DatabaseSource{"a": first, "b": second})
+		cfg.IPHeaderStrategy = IPHeaderStrategyCheckAll
+		cfg.IgnoreVerbs = []string{http.MethodOptions}
+		cfg.LogStatusDetailHeader = "X-Decision"
+		handler, err := newRoute(holdCtx(t), &noopHandler{}, cfg, pluginName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for method, want := range map[string]int{http.MethodGet: http.StatusForbidden, http.MethodOptions: http.StatusTeapot} {
+			req := httptest.NewRequest(method, "/", nil)
+			req.Header.Set("X-Forwarded-For", "8.8.8.8, 1.1.1.1")
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+			if rr.Code != want {
+				t.Errorf("limits %v %s: status %d want %d", limits, method, rr.Code, want)
+			}
+			if got := req.Header.Get("X-Decision"); method == http.MethodGet && got != "block:too_many_ips" {
+				t.Errorf("reason: got %q", got)
+			}
+		}
+	}
+	if got := atomic.LoadInt32(calls); got != 0 {
+		t.Errorf("service calls: got %d want 0", got)
 	}
 }

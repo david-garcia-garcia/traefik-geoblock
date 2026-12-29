@@ -11,8 +11,8 @@ type stubProvider struct {
 	err error
 }
 
-func (s stubProvider) Lookup(context.Context, string) (Record, error) { return s.rec, s.err }
-func (s stubProvider) Close() error                                   { return nil }
+func (s stubProvider) Lookup(_ context.Context, _ string) (Record, error) { return s.rec, s.err }
+func (s stubProvider) Close() error                                       { return nil }
 
 func TestCombined_FirstNonEmptyWins(t *testing.T) {
 	c := NewCombined([]Named{
