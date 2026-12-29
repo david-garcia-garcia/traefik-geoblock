@@ -11,7 +11,7 @@ See proposal.md and the run's explore brief.
 - **With Redis the memory copy lives at most 10 minutes**, so an answer is at most `http.cacheTTL` plus 10 minutes old.
 - **Redis values are checked like a response** before they become headers.
 - **Redis commands are capped at 250 ms** and `layeredcache` stops calling a failing Redis, so an outage costs little.
-- **The Redis key has a SHA-256 of `url`, `headers` and `fields`**: they may hold tokens.
+- **The Redis key has a SHA-256 of `url`, `headers`, `fields` and `http.cacheTTL`**: they may hold tokens, and a lower TTL must not find older answers.
 
 ## Risks / Trade-offs
 

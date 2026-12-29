@@ -317,7 +317,7 @@ databaseSources:
 | `http.timeout` | Limit for each request, as a duration. Default `750ms`. |
 | `http.maxIPsPerRequest` | A client request with more public IPs to evaluate than this is blocked without calling the service. Default `10`. Private and loopback IPs do not count; IPs in `allowedIPBlocks` do. With several `http` rows, the lowest value applies. |
 | `http.cacheTTL` | How long an answer is reused, as a duration. Default `24h`. `0` turns the cache off. |
-| `http.cacheMaxEntries` | IPs kept in memory; the least recently used is dropped first. Default `10000`. |
+| `http.cacheMaxEntries` | IPs kept in memory; the least recently used is dropped first. Default `10000`. Failures are counted apart, with the same limit. |
 | `http.redis.address` | `host:port` of an optional Redis or Valkey, shared by your Traefik instances. See [Cache](#cache). |
 | `http.redis.username`, `http.redis.password`, `http.redis.database`, `http.redis.tls` | Optional. `tls: true` checks the certificate against the system roots. |
 
@@ -362,10 +362,10 @@ databaseSources:
 ```
 
 - **Failures and answers without a country are kept for 10 seconds**, in memory only. An outage does not make every request wait for `http.timeout`, but a client that hit a failure gets the same result for up to 10 seconds.
-- **Redis is never required.** If it fails, memory and the service are used, and a warning is logged when it goes down. Each command is limited to 250 ms, so when Redis stops answering the first few uncached requests can take up to 0.5 s longer; after that it is only retried now and then.
-- **With Redis, memory keeps an answer for at most 10 minutes** before reading Redis again.
+- **Redis is never required.** If it fails, memory and the service are used, and a warning is logged at most once per minute. Each command is limited to 250 ms, so when Redis stops answering the first few uncached requests can take up to 0.5 s longer; after that it is only retried now and then.
+- **With Redis, memory keeps an answer for at most 10 minutes** before reading Redis again, so an answer can be up to 10 minutes older than `http.cacheTTL`.
 - **Client IPs are stored in Redis**, in the key, until `http.cacheTTL` ends. Protect access to it: whoever can write there can change a client's country.
-- **Changing `url`, `headers` or `fields` starts an empty cache.** Old Redis keys (`geoblock:http:v1:…`) expire on their own.
+- **Changing `url`, `headers`, `fields` or `http.cacheTTL` starts an empty cache.** Old Redis keys (`geoblock:http:v1:…`) expire on their own.
 - Simultaneous first requests from one IP can each call the service.
 - Some providers limit how long you may store their answers. Check their terms and lower `http.cacheTTL` if needed.
 

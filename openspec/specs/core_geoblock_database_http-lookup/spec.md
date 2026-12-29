@@ -74,7 +74,7 @@ When the client request is canceled during a lookup, the call to the service SHA
 - **AND** the backend receives nothing
 
 ### Requirement: Answers are cached in memory
-An `http` row SHALL keep each answer by normalized client IP for `http.cacheTTL` (default 24h), for at most `http.cacheMaxEntries` IPs (default 10000), and SHALL NOT call the service for an IP it holds. `http.cacheTTL` `0` SHALL turn the cache off. Rows with the same key and settings SHALL share one cache in a process, and a middleware rebuild SHALL NOT empty it. A failure, or an answer without the mapped country, SHALL be kept for 10 seconds in memory only. A lookup the client canceled SHALL NOT be kept.
+An `http` row SHALL keep each answer by normalized client IP for `http.cacheTTL` (default 24h), for at most `http.cacheMaxEntries` IPs (default 10000), and SHALL NOT call the service for an IP it holds. `http.cacheTTL` `0` SHALL turn the cache off. Rows with the same key and settings SHALL share one cache in a process, and a middleware rebuild SHALL NOT empty it. A failure, or an answer without the mapped country, SHALL be kept for 10 seconds in memory only, and SHALL NOT replace an answer. A lookup the client canceled SHALL NOT be kept.
 
 #### Scenario: Second request from one IP
 - **WHEN** two requests from `8.8.8.8` arrive one after the other
@@ -89,7 +89,7 @@ An `http` row SHALL keep each answer by normalized client IP for `http.cacheTTL`
 - **THEN** the next request from that IP asks the service
 
 ### Requirement: Redis is an optional second layer
-With `http.redis.address`, answers SHALL also be stored in Redis for `http.cacheTTL`, under a key that contains no URL, header value or token in clear. Instances with the same `url`, `headers` and `fields` SHALL share them. The memory copy SHALL then live at most 10 minutes. A Redis failure SHALL NOT fail a lookup: memory and the service SHALL be used, and one warning SHALL be logged per outage. A stored value that is not a valid answer SHALL be ignored. `http.redis` without an address, or with `http.cacheTTL` `0`, SHALL fail plugin creation.
+With `http.redis.address`, answers SHALL also be stored in Redis for `http.cacheTTL`, under a key that contains no URL, header value or token in clear. Instances with the same `url`, `headers`, `fields` and `http.cacheTTL` SHALL share them. The memory copy SHALL then live at most 10 minutes, counted from when it was read. A Redis failure SHALL NOT fail a lookup: memory and the service SHALL be used, and a warning SHALL be logged at most once per minute. A stored value that is not a valid answer SHALL be ignored. `http.redis` without an address, or with `http.cacheTTL` `0`, SHALL fail plugin creation.
 
 #### Scenario: Another instance has the answer
 - **WHEN** one instance looked `8.8.8.8` up and a second one with the same row receives a request from it

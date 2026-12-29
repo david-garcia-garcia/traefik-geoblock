@@ -55,6 +55,7 @@ _Avoid_: caching in the plugin or in `Combined`; storing the raw response
 - `HTTPSource` errors and logs must not contain the row URL or headers (tokens). `net/http` quotes malformed responses, which may echo them: pass its errors through `withoutRequestURL`.
 - `CachedHTTP` keeps failures and answers without a country for `httpRetryTTL` (10s), in memory only, and never a lookup whose client left. **Do not** give them `http.cacheTTL`: a quota message with status 200 would block a client all day.
 - What `CachedHTTP` reads back becomes headers, so it goes through `decodeAnswer`. Changing the shape of `cachedAnswer` or the JSON names of `Record` needs a new `httpRedisPrefix` version.
+- Convert a `FieldMap` to `map[string]Field` before `json.Marshal`. Yaegi encodes a type with methods held in an `any` as `{}`, so rows with other fields shared one cache. Compiled tests do not show it; `make test-yaegi` runs the cache tests.
 - In plugin tests an IP repeated against one service is answered by the cache. Set `HTTP.CacheTTL = "0"` when a test counts calls.
 - Name the parameters of every callback and method, even as `_`. Yaegi panics when `net/http` calls `func(*http.Request, []*http.Request) error`; compiled tests do not show it.
 

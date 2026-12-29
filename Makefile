@@ -10,7 +10,10 @@ test:
 # yaegi test needs a GOPATH layout: $GOPATH/src/github.com/david-garcia-garcia/traefik-geoblock.
 YAEGI_MODULE := github.com/david-garcia-garcia/traefik-geoblock
 YAEGI_PACKAGES := pkg/fileutils pkg/dbutils pkg/logging
+# The http cache tests: Yaegi encodes and assigns some types differently from compiled Go.
+YAEGI_WRAPPER_TESTS := CachedHTTP|OpenHTTP|RedisClientConfig
 
 test-yaegi:
 	for p in $(YAEGI_PACKAGES); do GO111MODULE=off yaegi test -syscall -v $(YAEGI_MODULE)/$$p || exit 1; done
+	GO111MODULE=off yaegi test -syscall -unsafe -v -run '$(YAEGI_WRAPPER_TESTS)' $(YAEGI_MODULE)/pkg/dbwrappers
 .PHONY: test-yaegi

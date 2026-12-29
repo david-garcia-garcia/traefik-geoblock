@@ -279,7 +279,7 @@ func TestCachedHTTP_RedisDown(t *testing.T) {
 		wantCountry(t, source, ip, "ES")
 	}
 	service.wantCalls(t, 3)
-	if got := strings.Count(logs.String(), "redis cache is down"); got != 1 {
+	if got := strings.Count(logs.String(), "redis cache is failing"); got != 1 {
 		t.Errorf("warnings: got %d want 1\n%s", got, logs.String())
 	}
 	if strings.Contains(logs.String(), "redis-pass") || strings.Contains(logs.String(), "secret") {
@@ -321,6 +321,7 @@ type fakeRedis struct {
 	expiry   map[string]string
 	commands []string
 	fixed    *string
+	setError string
 }
 
 func startFakeRedis(t *testing.T) *fakeRedis {
@@ -391,6 +392,9 @@ func (f *fakeRedis) handle(args []string) string {
 		}
 		return fmt.Sprintf("$%d\r\n%s\r\n", len(value), value)
 	case "SET":
+		if f.setError != "" {
+			return "-" + f.setError + "\r\n"
+		}
 		f.values[args[1]] = args[2]
 		f.expiry[args[1]] = args[len(args)-1]
 	}
@@ -428,8 +432,90 @@ func (f *fakeRedis) only(t *testing.T) (key, value, seconds string) {
 	if len(f.values) != 1 {
 		t.Fatalf("stored keys: got %d want 1", len(f.values))
 	}
-	for key, value = range f.values {
-		seconds = f.expiry[key]
+	for stored := range f.values {
+		key = stored
 	}
-	return key, value, seconds
+	return key, f.values[key], f.expiry[key]
+}
+
+// Every setting that changes an answer, or how long it lives, needs its own key. Run this under
+// Yaegi too: it encodes some types differently.
+func TestCachedHTTP_KeysSeparateRows(t *testing.T) {
+	base := HTTPConfig{
+		Key: "remote", URL: "https://geo.example/{ip}", Headers: map[string]string{"X-Key": "a"}, Timeout: time.Second,
+		CacheTTL: time.Hour, CacheMaxEntries: 10, Redis: HTTPRedisConfig{Address: "127.0.0.1:1"},
+	}
+	redisKey := func(cfg HTTPConfig, fields FieldMap) string {
+		source, err := newCachedHTTP(cfg, fields, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer source.Close()
+		return source.keyPrefix
+	}
+	otherURL, otherHeader, otherTTL, otherOwner, otherName := base, base, base, base, base
+	otherURL.URL = "https://other.example/{ip}"
+	otherHeader.Headers = map[string]string{"X-Key": "b"}
+	otherTTL.CacheTTL = time.Minute
+	otherOwner.OwnerPlugin = "two"
+	otherName.Key = "renamed"
+	otherFields := FieldMap{"registered": {Key: dbprovider.MetaCountry}, "city": {Key: dbprovider.MetaCity}}
+	for _, tt := range []struct {
+		name                  string
+		cfg                   HTTPConfig
+		fields                FieldMap
+		sameSource, sameRedis bool
+	}{
+		{"same row", base, countryAndCity, true, true},
+		{"url", otherURL, countryAndCity, false, false},
+		{"headers", otherHeader, countryAndCity, false, false},
+		{"fields", base, otherFields, false, false},
+		{"ttl", otherTTL, countryAndCity, false, false},
+		{"owner", otherOwner, countryAndCity, true, true},
+		{"row name", otherName, countryAndCity, false, true},
+	} {
+		if got := httpKey(tt.cfg, tt.fields) == httpKey(base, countryAndCity); got != tt.sameSource {
+			t.Errorf("%s: same source %v want %v", tt.name, got, tt.sameSource)
+		}
+		if got := redisKey(tt.cfg, tt.fields) == redisKey(base, countryAndCity); got != tt.sameRedis {
+			t.Errorf("%s: same redis key %v want %v", tt.name, got, tt.sameRedis)
+		}
+	}
+}
+
+func TestRedisClientConfig(t *testing.T) {
+	plain := redisClientConfig(HTTPRedisConfig{Address: "redis:6379"})
+	if plain.TLS != nil || plain.Database != "" || plain.CommandTimeout != httpRedisTimeout || plain.DialTimeout != httpRedisTimeout {
+		t.Errorf("got %+v", plain)
+	}
+	full := redisClientConfig(HTTPRedisConfig{Address: "redis:6379", Username: "u", Password: "p", Database: 3, TLS: true})
+	if full.TLS == nil || full.TLS.InsecureSkipVerify || full.User != "u" || full.Pass != "p" || full.Database != "3" {
+		t.Error("tls, username, password or database is not applied")
+	}
+}
+
+// Two first lookups overlap and the failed one ends last.
+func TestCachedHTTP_AnswerWinsOverALaterFailure(t *testing.T) {
+	service, cfg := startService(t)
+	source := openCached(t, cfg, nil)
+	wantCountry(t, source, "8.8.8.8", "ES")
+	source.keep(context.Background(), "8.8.8.8", dbprovider.Record{}, fmt.Errorf("late failure"))
+	wantCountry(t, source, "8.8.8.8", "ES")
+	service.wantCalls(t, 1)
+}
+
+// Redis answers, but refuses the write: that is worth a warning too, not one per request.
+func TestCachedHTTP_RedisErrorReplyIsWarnedOnce(t *testing.T) {
+	_, cfg := startService(t)
+	redis := startFakeRedis(t)
+	redis.setError = "OOM command not allowed"
+	cfg.Redis.Address = redis.addr
+	var logs bytes.Buffer
+	source := openCached(t, cfg, slog.New(slog.NewTextHandler(&logs, nil)))
+	for _, ip := range []string{"8.8.8.8", "1.1.1.1", "9.9.9.9"} {
+		wantCountry(t, source, ip, "ES")
+	}
+	if got := strings.Count(logs.String(), "redis cache is failing"); got != 1 {
+		t.Errorf("warnings: got %d want 1\n%s", got, logs.String())
+	}
 }

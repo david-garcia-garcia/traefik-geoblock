@@ -35,6 +35,8 @@ const (
 	httpRedisLocalTTL = 10 * time.Minute
 	// httpRedisTimeout bounds one Redis command, dial included. A slow Redis must cost less than the service.
 	httpRedisTimeout = 250 * time.Millisecond
+	// httpRedisWarnInterval separates two warnings about a failing Redis.
+	httpRedisWarnInterval = time.Minute
 	// httpRedisPrefix starts every Redis key. Change the version when cachedAnswer changes shape.
 	httpRedisPrefix = "geoblock:http:v1:"
 )
@@ -72,9 +74,9 @@ type CachedHTTP struct {
 	// keyPrefix separates rows that share a Redis.
 	keyPrefix string
 	redis     *simpleredis.SimpleRedis
-	layered   *layeredcache.Cache
-	redisDown atomic.Bool
-	logger    *slog.Logger
+	// redisWarned is the unix time of the last Redis warning.
+	redisWarned atomic.Int64
+	logger      *slog.Logger
 }
 
 // OpenHTTP returns the shared source for cfg and fields and binds ctx on the process table, so the
@@ -96,10 +98,11 @@ func OpenHTTP(ctx context.Context, cfg HTTPConfig, fields FieldMap, logger *slog
 // httpKey is the process table key. The owner is left out: it only names who logs.
 func httpKey(cfg HTTPConfig, fields FieldMap) string {
 	cfg.OwnerPlugin, cfg.OwnerLevel, cfg.OwnerFormat = "", "", ""
-	return "http:" + cfg.Key + ":" + rowDigest(cfg, fields)
+	return "http:" + cfg.Key + ":" + rowDigest(cfg, map[string]Field(fields))
 }
 
-// rowDigest hashes values that may include tokens, so it has to be one-way.
+// rowDigest hashes values that may include tokens, so it has to be one-way. Values must not have
+// methods: Yaegi encodes a FieldMap as {}, and rows with other fields would share their answers.
 func rowDigest(values ...any) string {
 	encoded, err := json.Marshal(values)
 	if err != nil {
@@ -128,8 +131,9 @@ func newCachedHTTP(cfg HTTPConfig, fields FieldMap, logger *slog.Logger) (*Cache
 		c.answers = &memoryStore{entries: entries, ttl: cfg.CacheTTL}
 		return c, nil
 	}
-	// Only what decides the answer: replicas may differ in limits and row name.
-	c.keyPrefix = httpRedisPrefix + rowDigest(cfg.URL, cfg.Headers, fields) + ":"
+	// What decides the answer, plus the ttl, so lowering it does not serve answers kept for longer.
+	// Replicas may differ in limits and row name.
+	c.keyPrefix = httpRedisPrefix + rowDigest(cfg.URL, cfg.Headers, map[string]Field(fields), cfg.CacheTTL.String()) + ":"
 	c.redis, err = simpleredis.New(redisClientConfig(cfg.Redis))
 	if err != nil {
 		return nil, err
@@ -138,7 +142,8 @@ func newCachedHTTP(cfg HTTPConfig, fields FieldMap, logger *slog.Logger) (*Cache
 	if localTTL > httpRedisLocalTTL {
 		localTTL = httpRedisLocalTTL
 	}
-	c.layered, err = layeredcache.New(layeredcache.Config{
+	// Yaegi panics when a call result is assigned straight to the interface field.
+	layered, err := layeredcache.New(layeredcache.Config{
 		Redis:           c.redis,
 		LocalMaxEntries: cfg.CacheMaxEntries,
 		LocalTTL:        localTTL,
@@ -147,7 +152,7 @@ func newCachedHTTP(cfg HTTPConfig, fields FieldMap, logger *slog.Logger) (*Cache
 	if err != nil {
 		return nil, err
 	}
-	c.answers = c.layered
+	c.answers = layered
 	return c, nil
 }
 
@@ -219,19 +224,21 @@ func (c *CachedHTTP) LookupRecord(ctx context.Context, ip string) (dbprovider.Re
 	return rec, err
 }
 
-// cached reads the short-lived answers first: they are in memory only and spare a call to Redis.
+// cached returns the kept result for key. A real answer wins over a failure: of two lookups that
+// overlap, the one that failed may end last.
 func (c *CachedHTTP) cached(ctx context.Context, key string) (cachedAnswer, bool) {
-	if stored, ok := c.retry.Get(key); ok {
-		data, _ := stored.([]byte)
+	data, found, err := c.answers.Get(ctx, key)
+	c.reportRedis(ctx, err)
+	if found {
 		if answer, ok := decodeAnswer(data); ok {
 			return answer, true
 		}
 	}
-	data, found, err := c.answers.Get(ctx, key)
-	c.reportRedis(err)
-	if !found {
+	stored, ok := c.retry.Get(key)
+	if !ok {
 		return cachedAnswer{}, false
 	}
+	data, _ = stored.([]byte)
 	return decodeAnswer(data)
 }
 
@@ -249,7 +256,7 @@ func (c *CachedHTTP) keep(ctx context.Context, key string, rec dbprovider.Record
 		c.retry.Set(key, data, httpRetryTTL)
 		return
 	}
-	c.reportRedis(c.answers.Set(ctx, key, data))
+	c.reportRedis(ctx, c.answers.Set(ctx, key, data))
 }
 
 // answered reports whether rec has the country, or any value when the row does not map the country.
@@ -263,23 +270,18 @@ func (c *CachedHTTP) answered(rec dbprovider.Record) bool {
 	return rec != (dbprovider.Record{})
 }
 
-// reportRedis logs when Redis stops and when it answers again, not every failed call.
-func (c *CachedHTTP) reportRedis(err error) {
-	if c.layered == nil {
+// reportRedis warns that Redis is failing, at most once per httpRedisWarnInterval: every request may
+// see the error. It covers error replies too, such as a wrong database or a full Redis.
+func (c *CachedHTTP) reportRedis(ctx context.Context, err error) {
+	if err == nil || ctx.Err() != nil {
 		return
 	}
-	_, outage := c.layered.Outage()
-	if c.redisDown.CompareAndSwap(outage == nil, outage != nil) {
-		if outage != nil {
-			c.logger.Warn("http source redis cache is down; using memory and the service", "key", c.source.cfg.Key, "error", outage)
-		} else {
-			c.logger.Info("http source redis cache is back", "key", c.source.cfg.Key)
-		}
+	now := time.Now().Unix()
+	last := c.redisWarned.Load()
+	if now-last < int64(httpRedisWarnInterval/time.Second) || !c.redisWarned.CompareAndSwap(last, now) {
 		return
 	}
-	if err != nil {
-		c.logger.Debug("http source redis cache call failed", "key", c.source.cfg.Key, "error", err)
-	}
+	c.logger.Warn("http source redis cache is failing; using memory and the service", "key", c.source.cfg.Key, "error", err)
 }
 
 // Close drops the connections to the service and to Redis. A lookup still running can finish.
