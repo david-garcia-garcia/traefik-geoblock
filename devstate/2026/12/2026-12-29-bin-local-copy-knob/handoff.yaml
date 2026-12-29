@@ -1,0 +1,16 @@
+issueKey: 2026-12-29-bin-local-copy-knob
+jobName: 2026-12-29-bin-local-copy-knob
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: traefik-geoblock
+destBranch: master
+qualify: qualified
+src: 8b8400e98ff358b4
+localTests: none
+requirement: requirement.md
+comments: none
+explore: none
+change: none
+pr: none
