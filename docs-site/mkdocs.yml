@@ -1,0 +1,93 @@
+# Documentation site. Pages are staged from docs/ by site.py;
+# edit those files, not docs-site/.build/.
+site_name: Traefik Geoblock
+site_description: Traefik middleware that adds country, city and ASN to every request, and can allow or block by country or CIDR.
+site_url: https://david-garcia-garcia.github.io/traefik-geoblock/
+repo_url: https://github.com/david-garcia-garcia/traefik-geoblock
+repo_name: david-garcia-garcia/traefik-geoblock
+
+docs_dir: .build
+site_dir: .site
+
+theme:
+  name: material
+  logo: assets/logo.svg
+  favicon: assets/logo.svg
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.instant
+    - navigation.tracking
+    - navigation.tabs
+    - navigation.sections
+    - navigation.path
+    - navigation.indexes
+    - navigation.top
+    - navigation.footer
+    - toc.follow
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: custom
+      accent: custom
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+extra:
+  generator: false
+
+extra_css:
+  - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/diagram.js
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.emoji:
+      emoji_index: !!python/name:zensical.extensions.emoji.twemoji
+      emoji_generator: !!python/name:zensical.extensions.emoji.to_svg
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+nav:
+  - Home: index.md
+  - Get started:
+      - quick-start.md
+      - how-it-works.md
+      - All pages: overview.md
+  - Guides:
+      - enrichment.md
+      - blocking.md
+      - modes.md
+      - client-ip.md
+  - GeoIP data:
+      - databases.md
+      - http-lookups.md
+      - fields-preconfigured.md
+  - Reference:
+      - configuration.md
+      - decision-reasons.md

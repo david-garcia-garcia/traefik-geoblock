@@ -1,0 +1,270 @@
+<svg class="hca" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 530" width="1120" height="530" role="img" aria-labelledby="hca-t hca-d" data-scenes="[{&quot;label&quot;:&quot;First request&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;Nobody has asked for this address yet: the service answers once, and memory and Redis keep the answer for http.cacheTTL.&quot;},{&quot;label&quot;:&quot;Next requests&quot;,&quot;at&quot;:9.4,&quot;caption&quot;:&quot;From then on the answer comes from memory, with no network call.&quot;},{&quot;label&quot;:&quot;Another instance&quot;,&quot;at&quot;:14.71,&quot;caption&quot;:&quot;With Redis, a second Traefik reuses the answer the first one stored, and so does an instance that has just restarted.&quot;},{&quot;label&quot;:&quot;Service down&quot;,&quot;at&quot;:21.79,&quot;caption&quot;:&quot;If the service fails, the failure is remembered for 10 seconds, so an outage does not make every request wait for the timeout.&quot;},{&quot;label&quot;:&quot;Redis down&quot;,&quot;at&quot;:29.46,&quot;caption&quot;:&quot;Redis is never required. If it does not answer, the plugin asks the service and keeps the answer in memory.&quot;}]">
+<title id="hca-t">How answers of an HTTP lookup service are cached</title>
+<desc id="hca-d">Nobody has asked for this address yet: the service answers once, and memory and Redis keep the answer for http.cacheTTL. From then on the answer comes from memory, with no network call. With Redis, a second Traefik reuses the answer the first one stored, and so does an instance that has just restarted. If the service fails, the failure is remembered for 10 seconds, so an outage does not make every request wait for the timeout. Redis is never required. If it does not answer, the plugin asks the service and keeps the answer in memory.</desc>
+<style>
+.hca{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#0f172a;--a-muted:#56637a;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#0f766e;--a-plugin:#ecfdf5;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#2563eb;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.hca{--a-bg:#111a22;--a-frame:#17232d;--a-border:#334656;--a-node:#1f2e3a;--a-text:#e6f1f5;--a-muted:#a3b4c2;--a-edge:#678093;--a-on:#0c141a;--a-main:#5eead4;--a-plugin:#12302f;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#93c5fd}}
+[data-md-color-scheme=default] .hca{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#0f172a;--a-muted:#56637a;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#0f766e;--a-plugin:#ecfdf5;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#2563eb}
+[data-md-color-scheme=slate] .hca{--a-bg:#111a22;--a-frame:#17232d;--a-border:#334656;--a-node:#1f2e3a;--a-text:#e6f1f5;--a-muted:#a3b4c2;--a-edge:#678093;--a-on:#0c141a;--a-main:#5eead4;--a-plugin:#12302f;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#93c5fd}
+.hca-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.hca-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.hca-frame.hca-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.hca-title{fill:var(--a-muted);font-size:13px;font-weight:600}.hca-title.hca-plugin{fill:var(--a-main)}
+.hca-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.hca-node.hca-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.hca-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.hca-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.hca-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.hca-edge.hca-call{stroke-dasharray:5 4}
+.hca-edge.hca-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.hca-edge.hca-decision{stroke:var(--a-bad);stroke-width:2}
+.hca-label{fill:var(--a-muted);font-size:12.5px}
+.hca-label.hca-log{fill:var(--a-log);font-weight:600}.hca-label.hca-decision{fill:var(--a-bad);font-weight:600}
+.hca-head-edge{fill:var(--a-edge)}.hca-head-log{fill:var(--a-log)}.hca-head-decision{fill:var(--a-bad)}
+.hca-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.hca-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.hca-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.hca-glow{fill-opacity:.13;stroke-width:3}.hca-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.hca-glow.hca-ok,.hca-dot.hca-ok{fill:var(--a-ok)}.hca-glow.hca-ok,.hca-trail.hca-ok{stroke:var(--a-ok)}
+.hca-glow.hca-bad,.hca-dot.hca-bad{fill:var(--a-bad)}.hca-glow.hca-bad,.hca-trail.hca-bad{stroke:var(--a-bad)}
+.hca-glow.hca-log,.hca-dot.hca-log{fill:var(--a-log)}.hca-glow.hca-log,.hca-trail.hca-log{stroke:var(--a-log)}
+.hca-glow.hca-info,.hca-dot.hca-info{fill:var(--a-info)}.hca-glow.hca-info,.hca-trail.hca-info{stroke:var(--a-info)}
+.hca-anim{opacity:0;animation:38.07s linear infinite}.hca-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.hca .hca-anim{animation:none}.hca-still{opacity:1}}
+.hca .hca-0{animation-name:hca-0}@keyframes hca-0{0%{opacity:0}1.287%{opacity:0}1.313%{opacity:1;transform:translate(30px,140px)}2.291%{opacity:1;transform:translate(190px,140px)}2.317%{opacity:0}100%{opacity:0}}
+.hca .hca-1{animation-name:hca-1}@keyframes hca-1{0%{opacity:0}1.287%{opacity:0}1.313%{opacity:0.5;stroke-dashoffset:60}2.657%{opacity:0.5;stroke-dashoffset:-160}2.684%{opacity:0}100%{opacity:0}}
+.hca .hca-2{animation-name:hca-2}@keyframes hca-2{0%{opacity:0}2.265%{opacity:0}2.291%{opacity:1;transform:translate(330px,140px)}3.21%{opacity:1;transform:translate(400px,140px)}3.236%{opacity:0}100%{opacity:0}}
+.hca .hca-3{animation-name:hca-3}@keyframes hca-3{0%{opacity:0}2.265%{opacity:0}2.291%{opacity:0.5;stroke-dashoffset:35}3.67%{opacity:0.5;stroke-dashoffset:-70}3.696%{opacity:0}100%{opacity:0}}
+.hca .hca-4{animation-name:hca-4}@keyframes hca-4{0%{opacity:0}3.709%{opacity:0}3.736%{opacity:1;transform:translate(540px,140px)}4.896%{transform:translate(730px,140px)}5.275%{opacity:1;transform:translate(730px,202px)}5.301%{opacity:0}100%{opacity:0}}
+.hca .hca-5{animation-name:hca-5}@keyframes hca-5{0%{opacity:0}3.709%{opacity:0}3.736%{opacity:0.5;stroke-dashoffset:60}5.642%{opacity:0.5;stroke-dashoffset:-252}5.668%{opacity:0}100%{opacity:0}}
+.hca .hca-6{animation-name:hca-6}@keyframes hca-6{0%{opacity:0}5.774%{opacity:0}5.8%{opacity:1;transform:translate(260px,112px)}6.24%{transform:translate(260px,40px)}10.791%{transform:translate(1005px,40px)}11.781%{opacity:1;transform:translate(1005px,202px)}11.807%{opacity:0}100%{opacity:0}}
+.hca .hca-7{animation-name:hca-7}@keyframes hca-7{0%{opacity:0}5.774%{opacity:0}5.8%{opacity:0.5;stroke-dashoffset:60}12.147%{opacity:0.5;stroke-dashoffset:-979}12.174%{opacity:0}100%{opacity:0}}
+.hca .hca-8{animation-name:hca-8}@keyframes hca-8{0%{opacity:0}12.017%{opacity:0}12.044%{opacity:1;transform:translate(1005px,202px)}13.033%{transform:translate(1005px,40px)}17.584%{transform:translate(260px,40px)}18.024%{opacity:1;transform:translate(260px,112px)}18.05%{opacity:0}100%{opacity:0}}
+.hca .hca-9{animation-name:hca-9}@keyframes hca-9{0%{opacity:0}12.017%{opacity:0}12.044%{opacity:0.5;stroke-dashoffset:60}18.391%{opacity:0.5;stroke-dashoffset:-979}18.417%{opacity:0}100%{opacity:0}}
+.hca .hca-10{animation-name:hca-10}@keyframes hca-10{0%{opacity:0}17.998%{opacity:0}18.024%{opacity:1;transform:translate(330px,140px)}18.944%{opacity:1;transform:translate(400px,140px)}18.97%{opacity:0}100%{opacity:0}}
+.hca .hca-11{animation-name:hca-11}@keyframes hca-11{0%{opacity:0}17.998%{opacity:0}18.024%{opacity:0.5;stroke-dashoffset:35}19.403%{opacity:0.5;stroke-dashoffset:-70}19.429%{opacity:0}100%{opacity:0}}
+.hca .hca-12{animation-name:hca-12}@keyframes hca-12{0%{opacity:0}18.917%{opacity:0}18.944%{opacity:1;transform:translate(540px,140px)}20.104%{transform:translate(730px,140px)}20.483%{opacity:1;transform:translate(730px,202px)}20.509%{opacity:0}100%{opacity:0}}
+.hca .hca-13{animation-name:hca-13}@keyframes hca-13{0%{opacity:0}18.917%{opacity:0}18.944%{opacity:0.5;stroke-dashoffset:60}20.849%{opacity:0.5;stroke-dashoffset:-252}20.876%{opacity:0}100%{opacity:0}}
+.hca .hca-14{animation-name:hca-14}@keyframes hca-14{0%{opacity:0}3.079%{opacity:0}3.604%{opacity:1}18.812%{opacity:1}19.338%{opacity:0}100%{opacity:0}}
+.hca .hca-15{animation-name:hca-15}@keyframes hca-15{0%{opacity:0}3.079%{opacity:0}3.604%{opacity:1}18.812%{opacity:1}19.338%{opacity:0}100%{opacity:0}}
+.hca .hca-16{animation-name:hca-16}@keyframes hca-16{0%{opacity:0}5.144%{opacity:0}5.669%{opacity:1}20.352%{opacity:1}20.877%{opacity:0}100%{opacity:0}}
+.hca .hca-17{animation-name:hca-17}@keyframes hca-17{0%{opacity:0}5.144%{opacity:0}5.669%{opacity:1}20.352%{opacity:1}20.877%{opacity:0}100%{opacity:0}}
+.hca .hca-18{animation-name:hca-18}@keyframes hca-18{0%{opacity:0}11.65%{opacity:0}12.175%{opacity:1}24.16%{opacity:1}24.686%{opacity:0}100%{opacity:0}}
+.hca .hca-19{animation-name:hca-19}@keyframes hca-19{0%{opacity:0}17.893%{opacity:0}18.418%{opacity:1}24.16%{opacity:1}24.686%{opacity:0}100%{opacity:0}}
+.hca .hca-20{animation-name:hca-20}@keyframes hca-20{0%{opacity:0}18.812%{opacity:0}19.338%{opacity:1}24.16%{opacity:1}24.686%{opacity:0}100%{opacity:0}}
+.hca .hca-21{animation-name:hca-21}@keyframes hca-21{0%{opacity:0}18.812%{opacity:0}19.338%{opacity:1}24.16%{opacity:1}24.686%{opacity:0}100%{opacity:0}}
+.hca .hca-22{animation-name:hca-22}@keyframes hca-22{0%{opacity:0}20.352%{opacity:0}20.877%{opacity:1}24.16%{opacity:1}24.686%{opacity:0}100%{opacity:0}}
+.hca .hca-23{animation-name:hca-23}@keyframes hca-23{0%{opacity:0}20.352%{opacity:0}20.877%{opacity:1}24.16%{opacity:1}24.686%{opacity:0}100%{opacity:0}}
+.hca .hca-24{animation-name:hca-24}@keyframes hca-24{0%{opacity:0}0.525%{opacity:1}24.16%{opacity:1}24.686%{opacity:0}100%{opacity:0}}
+.hca .hca-25{animation-name:hca-25}@keyframes hca-25{0%{opacity:0}25.973%{opacity:0}25.999%{opacity:1;transform:translate(30px,140px)}26.977%{opacity:1;transform:translate(190px,140px)}27.003%{opacity:0}100%{opacity:0}}
+.hca .hca-26{animation-name:hca-26}@keyframes hca-26{0%{opacity:0}25.973%{opacity:0}25.999%{opacity:0.5;stroke-dashoffset:60}27.343%{opacity:0.5;stroke-dashoffset:-160}27.369%{opacity:0}100%{opacity:0}}
+.hca .hca-27{animation-name:hca-27}@keyframes hca-27{0%{opacity:0}26.95%{opacity:0}26.977%{opacity:1;transform:translate(330px,140px)}27.896%{opacity:1;transform:translate(400px,140px)}27.922%{opacity:0}100%{opacity:0}}
+.hca .hca-28{animation-name:hca-28}@keyframes hca-28{0%{opacity:0}26.95%{opacity:0}26.977%{opacity:0.5;stroke-dashoffset:35}28.356%{opacity:0.5;stroke-dashoffset:-70}28.382%{opacity:0}100%{opacity:0}}
+.hca .hca-29{animation-name:hca-29}@keyframes hca-29{0%{opacity:0}27.87%{opacity:0}27.896%{opacity:1;transform:translate(400px,140px)}28.815%{opacity:1;transform:translate(330px,140px)}28.842%{opacity:0}100%{opacity:0}}
+.hca .hca-30{animation-name:hca-30}@keyframes hca-30{0%{opacity:0}27.87%{opacity:0}27.896%{opacity:0.5;stroke-dashoffset:35}29.275%{opacity:0.5;stroke-dashoffset:-70}29.301%{opacity:0}100%{opacity:0}}
+.hca .hca-31{animation-name:hca-31}@keyframes hca-31{0%{opacity:0}28.789%{opacity:0}28.815%{opacity:1;transform:translate(30px,140px)}29.793%{opacity:1;transform:translate(190px,140px)}29.819%{opacity:0}100%{opacity:0}}
+.hca .hca-32{animation-name:hca-32}@keyframes hca-32{0%{opacity:0}28.789%{opacity:0}28.815%{opacity:0.5;stroke-dashoffset:60}30.159%{opacity:0.5;stroke-dashoffset:-160}30.186%{opacity:0}100%{opacity:0}}
+.hca .hca-33{animation-name:hca-33}@keyframes hca-33{0%{opacity:0}29.767%{opacity:0}29.793%{opacity:1;transform:translate(330px,140px)}30.712%{opacity:1;transform:translate(400px,140px)}30.738%{opacity:0}100%{opacity:0}}
+.hca .hca-34{animation-name:hca-34}@keyframes hca-34{0%{opacity:0}29.767%{opacity:0}29.793%{opacity:0.5;stroke-dashoffset:35}31.172%{opacity:0.5;stroke-dashoffset:-70}31.198%{opacity:0}100%{opacity:0}}
+.hca .hca-35{animation-name:hca-35}@keyframes hca-35{0%{opacity:0}30.686%{opacity:0}30.712%{opacity:1;transform:translate(400px,140px)}31.632%{opacity:1;transform:translate(330px,140px)}31.658%{opacity:0}100%{opacity:0}}
+.hca .hca-36{animation-name:hca-36}@keyframes hca-36{0%{opacity:0}30.686%{opacity:0}30.712%{opacity:0.5;stroke-dashoffset:35}32.091%{opacity:0.5;stroke-dashoffset:-70}32.118%{opacity:0}100%{opacity:0}}
+.hca .hca-37{animation-name:hca-37}@keyframes hca-37{0%{opacity:0}31.605%{opacity:0}31.632%{opacity:1;transform:translate(30px,140px)}32.609%{opacity:1;transform:translate(190px,140px)}32.635%{opacity:0}100%{opacity:0}}
+.hca .hca-38{animation-name:hca-38}@keyframes hca-38{0%{opacity:0}31.605%{opacity:0}31.632%{opacity:0.5;stroke-dashoffset:60}32.976%{opacity:0.5;stroke-dashoffset:-160}33.002%{opacity:0}100%{opacity:0}}
+.hca .hca-39{animation-name:hca-39}@keyframes hca-39{0%{opacity:0}32.583%{opacity:0}32.609%{opacity:1;transform:translate(330px,140px)}33.528%{opacity:1;transform:translate(400px,140px)}33.555%{opacity:0}100%{opacity:0}}
+.hca .hca-40{animation-name:hca-40}@keyframes hca-40{0%{opacity:0}32.583%{opacity:0}32.609%{opacity:0.5;stroke-dashoffset:35}33.988%{opacity:0.5;stroke-dashoffset:-70}34.014%{opacity:0}100%{opacity:0}}
+.hca .hca-41{animation-name:hca-41}@keyframes hca-41{0%{opacity:0}33.502%{opacity:0}33.528%{opacity:1;transform:translate(400px,140px)}34.448%{opacity:1;transform:translate(330px,140px)}34.474%{opacity:0}100%{opacity:0}}
+.hca .hca-42{animation-name:hca-42}@keyframes hca-42{0%{opacity:0}33.502%{opacity:0}33.528%{opacity:0.5;stroke-dashoffset:35}34.907%{opacity:0.5;stroke-dashoffset:-70}34.934%{opacity:0}100%{opacity:0}}
+.hca .hca-43{animation-name:hca-43}@keyframes hca-43{0%{opacity:0}34.316%{opacity:0}34.842%{opacity:1}38.125%{opacity:1}38.651%{opacity:0}100%{opacity:0}}
+.hca .hca-44{animation-name:hca-44}@keyframes hca-44{0%{opacity:0}34.316%{opacity:0}34.842%{opacity:1}38.125%{opacity:1}38.651%{opacity:0}100%{opacity:0}}
+.hca .hca-45{animation-name:hca-45}@keyframes hca-45{0%{opacity:0}34.316%{opacity:0}34.842%{opacity:1}38.125%{opacity:1}38.651%{opacity:0}100%{opacity:0}}
+.hca .hca-46{animation-name:hca-46}@keyframes hca-46{0%{opacity:0}24.686%{opacity:0}25.211%{opacity:1}38.125%{opacity:1}38.651%{opacity:0}100%{opacity:0}}
+.hca .hca-47{animation-name:hca-47}@keyframes hca-47{0%{opacity:0}39.938%{opacity:0}39.964%{opacity:1;transform:translate(30px,340px)}40.941%{opacity:1;transform:translate(190px,340px)}40.968%{opacity:0}100%{opacity:0}}
+.hca .hca-48{animation-name:hca-48}@keyframes hca-48{0%{opacity:0}39.938%{opacity:0}39.964%{opacity:0.5;stroke-dashoffset:60}41.308%{opacity:0.5;stroke-dashoffset:-160}41.334%{opacity:0}100%{opacity:0}}
+.hca .hca-49{animation-name:hca-49}@keyframes hca-49{0%{opacity:0}40.915%{opacity:0}40.941%{opacity:1;transform:translate(330px,340px)}41.861%{opacity:1;transform:translate(400px,340px)}41.887%{opacity:0}100%{opacity:0}}
+.hca .hca-50{animation-name:hca-50}@keyframes hca-50{0%{opacity:0}40.915%{opacity:0}40.941%{opacity:0.5;stroke-dashoffset:35}42.321%{opacity:0.5;stroke-dashoffset:-70}42.347%{opacity:0}100%{opacity:0}}
+.hca .hca-51{animation-name:hca-51}@keyframes hca-51{0%{opacity:0}42.36%{opacity:0}42.386%{opacity:1;transform:translate(540px,340px)}43.547%{transform:translate(730px,340px)}44.048%{opacity:1;transform:translate(730px,258px)}44.074%{opacity:0}100%{opacity:0}}
+.hca .hca-52{animation-name:hca-52}@keyframes hca-52{0%{opacity:0}42.36%{opacity:0}42.386%{opacity:0.5;stroke-dashoffset:60}44.414%{opacity:0.5;stroke-dashoffset:-272}44.441%{opacity:0}100%{opacity:0}}
+.hca .hca-53{animation-name:hca-53}@keyframes hca-53{0%{opacity:0}44.022%{opacity:0}44.048%{opacity:1;transform:translate(730px,258px)}44.549%{transform:translate(730px,340px)}45.709%{opacity:1;transform:translate(540px,340px)}45.736%{opacity:0}100%{opacity:0}}
+.hca .hca-54{animation-name:hca-54}@keyframes hca-54{0%{opacity:0}44.022%{opacity:0}44.048%{opacity:0.5;stroke-dashoffset:60}46.076%{opacity:0.5;stroke-dashoffset:-272}46.102%{opacity:0}100%{opacity:0}}
+.hca .hca-55{animation-name:hca-55}@keyframes hca-55{0%{opacity:0}41.73%{opacity:0}42.255%{opacity:1}45.578%{opacity:1}46.103%{opacity:0}100%{opacity:0}}
+.hca .hca-56{animation-name:hca-56}@keyframes hca-56{0%{opacity:0}41.73%{opacity:0}42.255%{opacity:1}45.578%{opacity:1}46.103%{opacity:0}100%{opacity:0}}
+.hca .hca-57{animation-name:hca-57}@keyframes hca-57{0%{opacity:0}43.916%{opacity:0}44.442%{opacity:1}56.701%{opacity:1}57.226%{opacity:0}100%{opacity:0}}
+.hca .hca-58{animation-name:hca-58}@keyframes hca-58{0%{opacity:0}43.916%{opacity:0}44.442%{opacity:1}56.701%{opacity:1}57.226%{opacity:0}100%{opacity:0}}
+.hca .hca-59{animation-name:hca-59}@keyframes hca-59{0%{opacity:0}45.578%{opacity:0}46.103%{opacity:1}56.701%{opacity:1}57.226%{opacity:0}100%{opacity:0}}
+.hca .hca-60{animation-name:hca-60}@keyframes hca-60{0%{opacity:0}45.578%{opacity:0}46.103%{opacity:1}56.701%{opacity:1}57.226%{opacity:0}100%{opacity:0}}
+.hca .hca-61{animation-name:hca-61}@keyframes hca-61{0%{opacity:0}45.578%{opacity:0}46.103%{opacity:1}56.701%{opacity:1}57.226%{opacity:0}100%{opacity:0}}
+.hca .hca-62{animation-name:hca-62}@keyframes hca-62{0%{opacity:0}38.651%{opacity:0}39.176%{opacity:1}56.701%{opacity:1}57.226%{opacity:0}100%{opacity:0}}
+.hca .hca-63{animation-name:hca-63}@keyframes hca-63{0%{opacity:0}58.513%{opacity:0}58.539%{opacity:1;transform:translate(30px,140px)}59.517%{opacity:1;transform:translate(190px,140px)}59.543%{opacity:0}100%{opacity:0}}
+.hca .hca-64{animation-name:hca-64}@keyframes hca-64{0%{opacity:0}58.513%{opacity:0}58.539%{opacity:0.5;stroke-dashoffset:60}59.883%{opacity:0.5;stroke-dashoffset:-160}59.91%{opacity:0}100%{opacity:0}}
+.hca .hca-65{animation-name:hca-65}@keyframes hca-65{0%{opacity:0}59.49%{opacity:0}59.517%{opacity:1;transform:translate(330px,140px)}60.436%{opacity:1;transform:translate(400px,140px)}60.462%{opacity:0}100%{opacity:0}}
+.hca .hca-66{animation-name:hca-66}@keyframes hca-66{0%{opacity:0}59.49%{opacity:0}59.517%{opacity:0.5;stroke-dashoffset:35}60.896%{opacity:0.5;stroke-dashoffset:-70}60.922%{opacity:0}100%{opacity:0}}
+.hca .hca-67{animation-name:hca-67}@keyframes hca-67{0%{opacity:0}60.935%{opacity:0}60.961%{opacity:1;transform:translate(260px,112px)}61.401%{transform:translate(260px,40px)}65.952%{transform:translate(1005px,40px)}66.942%{opacity:1;transform:translate(1005px,202px)}66.968%{opacity:0}100%{opacity:0}}
+.hca .hca-68{animation-name:hca-68}@keyframes hca-68{0%{opacity:0}60.935%{opacity:0}60.961%{opacity:0.5;stroke-dashoffset:60}67.309%{opacity:0.5;stroke-dashoffset:-979}67.335%{opacity:0}100%{opacity:0}}
+.hca .hca-69{animation-name:hca-69}@keyframes hca-69{0%{opacity:0}67.178%{opacity:0}67.205%{opacity:1;transform:translate(1005px,202px)}68.194%{transform:translate(1005px,40px)}72.745%{transform:translate(260px,40px)}73.185%{opacity:1;transform:translate(260px,112px)}73.212%{opacity:0}100%{opacity:0}}
+.hca .hca-70{animation-name:hca-70}@keyframes hca-70{0%{opacity:0}67.178%{opacity:0}67.205%{opacity:0.5;stroke-dashoffset:60}73.552%{opacity:0.5;stroke-dashoffset:-979}73.578%{opacity:0}100%{opacity:0}}
+.hca .hca-71{animation-name:hca-71}@keyframes hca-71{0%{opacity:0}60.305%{opacity:0}60.83%{opacity:1}73.054%{opacity:1}73.579%{opacity:0}100%{opacity:0}}
+.hca .hca-72{animation-name:hca-72}@keyframes hca-72{0%{opacity:0}60.305%{opacity:0}60.83%{opacity:1}73.054%{opacity:1}73.579%{opacity:0}100%{opacity:0}}
+.hca .hca-73{animation-name:hca-73}@keyframes hca-73{0%{opacity:0}66.811%{opacity:0}67.336%{opacity:1}76.863%{opacity:1}77.388%{opacity:0}100%{opacity:0}}
+.hca .hca-74{animation-name:hca-74}@keyframes hca-74{0%{opacity:0}73.054%{opacity:0}73.579%{opacity:1}76.863%{opacity:1}77.388%{opacity:0}100%{opacity:0}}
+.hca .hca-75{animation-name:hca-75}@keyframes hca-75{0%{opacity:0}73.054%{opacity:0}73.579%{opacity:1}76.863%{opacity:1}77.388%{opacity:0}100%{opacity:0}}
+.hca .hca-76{animation-name:hca-76}@keyframes hca-76{0%{opacity:0}73.054%{opacity:0}73.579%{opacity:1}76.863%{opacity:1}77.388%{opacity:0}100%{opacity:0}}
+.hca .hca-77{animation-name:hca-77}@keyframes hca-77{0%{opacity:0}57.226%{opacity:0}57.751%{opacity:1}76.863%{opacity:1}77.388%{opacity:0}100%{opacity:0}}
+.hca .hca-78{animation-name:hca-78}@keyframes hca-78{0%{opacity:0}78.675%{opacity:0}78.702%{opacity:1;transform:translate(30px,340px)}79.679%{opacity:1;transform:translate(190px,340px)}79.705%{opacity:0}100%{opacity:0}}
+.hca .hca-79{animation-name:hca-79}@keyframes hca-79{0%{opacity:0}78.675%{opacity:0}78.702%{opacity:0.5;stroke-dashoffset:60}80.045%{opacity:0.5;stroke-dashoffset:-160}80.072%{opacity:0}100%{opacity:0}}
+.hca .hca-80{animation-name:hca-80}@keyframes hca-80{0%{opacity:0}79.653%{opacity:0}79.679%{opacity:1;transform:translate(330px,340px)}80.598%{opacity:1;transform:translate(400px,340px)}80.625%{opacity:0}100%{opacity:0}}
+.hca .hca-81{animation-name:hca-81}@keyframes hca-81{0%{opacity:0}79.653%{opacity:0}79.679%{opacity:0.5;stroke-dashoffset:35}81.058%{opacity:0.5;stroke-dashoffset:-70}81.084%{opacity:0}100%{opacity:0}}
+.hca .hca-82{animation-name:hca-82}@keyframes hca-82{0%{opacity:0}81.097%{opacity:0}81.124%{opacity:1;transform:translate(540px,340px)}82.284%{transform:translate(730px,340px)}82.785%{opacity:1;transform:translate(730px,258px)}82.812%{opacity:0}100%{opacity:0}}
+.hca .hca-83{animation-name:hca-83}@keyframes hca-83{0%{opacity:0}81.097%{opacity:0}81.124%{opacity:0.5;stroke-dashoffset:60}83.152%{opacity:0.5;stroke-dashoffset:-272}83.178%{opacity:0}100%{opacity:0}}
+.hca .hca-84{animation-name:hca-84}@keyframes hca-84{0%{opacity:0}83.547%{opacity:0}83.573%{opacity:1;transform:translate(260px,368px)}83.952%{transform:translate(260px,430px)}88.503%{transform:translate(1005px,430px)}89.554%{opacity:1;transform:translate(1005px,258px)}89.58%{opacity:0}100%{opacity:0}}
+.hca .hca-85{animation-name:hca-85}@keyframes hca-85{0%{opacity:0}83.547%{opacity:0}83.573%{opacity:0.5;stroke-dashoffset:60}89.92%{opacity:0.5;stroke-dashoffset:-979}89.947%{opacity:0}100%{opacity:0}}
+.hca .hca-86{animation-name:hca-86}@keyframes hca-86{0%{opacity:0}89.79%{opacity:0}89.817%{opacity:1;transform:translate(1005px,258px)}90.867%{transform:translate(1005px,430px)}95.418%{transform:translate(260px,430px)}95.797%{opacity:1;transform:translate(260px,368px)}95.823%{opacity:0}100%{opacity:0}}
+.hca .hca-87{animation-name:hca-87}@keyframes hca-87{0%{opacity:0}89.79%{opacity:0}89.817%{opacity:0.5;stroke-dashoffset:60}96.164%{opacity:0.5;stroke-dashoffset:-979}96.19%{opacity:0}100%{opacity:0}}
+.hca .hca-88{animation-name:hca-88}@keyframes hca-88{0%{opacity:0}80.467%{opacity:0}80.992%{opacity:1}95.666%{opacity:1}96.191%{opacity:0}100%{opacity:0}}
+.hca .hca-89{animation-name:hca-89}@keyframes hca-89{0%{opacity:0}80.467%{opacity:0}80.992%{opacity:1}95.666%{opacity:1}96.191%{opacity:0}100%{opacity:0}}
+.hca .hca-90{animation-name:hca-90}@keyframes hca-90{0%{opacity:0}82.654%{opacity:0}83.179%{opacity:1}99.475%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.hca .hca-91{animation-name:hca-91}@keyframes hca-91{0%{opacity:0}82.654%{opacity:0}83.179%{opacity:1}99.475%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.hca .hca-92{animation-name:hca-92}@keyframes hca-92{0%{opacity:0}89.423%{opacity:0}89.948%{opacity:1}99.475%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.hca .hca-93{animation-name:hca-93}@keyframes hca-93{0%{opacity:0}95.666%{opacity:0}96.191%{opacity:1}99.475%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.hca .hca-94{animation-name:hca-94}@keyframes hca-94{0%{opacity:0}95.666%{opacity:0}96.191%{opacity:1}99.475%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.hca .hca-95{animation-name:hca-95}@keyframes hca-95{0%{opacity:0}95.666%{opacity:0}96.191%{opacity:1}99.475%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.hca .hca-96{animation-name:hca-96}@keyframes hca-96{0%{opacity:0}77.388%{opacity:0}77.913%{opacity:1}99.475%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="hca-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="hca-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="hca-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="hca-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="hca-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="hca-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="hca-bg" x="0.5" y="0.5" width="1119" height="529" rx="14"/>
+<rect class="hca-frame hca-plugin" x="170" y="70" width="390" height="120" rx="14"/>
+<text class="hca-title hca-plugin" x="186" y="92">Traefik A</text>
+<rect class="hca-frame hca-plugin" x="170" y="270" width="390" height="120" rx="14"/>
+<text class="hca-title hca-plugin" x="186" y="292">Traefik B</text>
+<path class="hca-edge hca-request" d="M30 140L190 140" marker-end="url(#hca-edge)"/>
+<path class="hca-edge hca-request" d="M30 340L190 340" marker-end="url(#hca-edge)"/>
+<path class="hca-edge hca-call" d="M330 140L400 140" marker-start="url(#hca-edge)" marker-end="url(#hca-edge)"/>
+<path class="hca-edge hca-call" d="M330 340L400 340" marker-start="url(#hca-edge)" marker-end="url(#hca-edge)"/>
+<path class="hca-edge hca-call" d="M540 140L718 140Q730 140 730 152L730 202" marker-start="url(#hca-edge)" marker-end="url(#hca-edge)"/>
+<path class="hca-edge hca-call" d="M540 340L718 340Q730 340 730 328L730 258" marker-start="url(#hca-edge)" marker-end="url(#hca-edge)"/>
+<path class="hca-edge hca-call" d="M260 112L260 52Q260 40 272 40L993 40Q1005 40 1005 52L1005 202" marker-start="url(#hca-edge)" marker-end="url(#hca-edge)"/>
+<path class="hca-edge hca-call" d="M260 368L260 418Q260 430 272 430L993 430Q1005 430 1005 418L1005 258" marker-start="url(#hca-edge)" marker-end="url(#hca-edge)"/>
+<text class="hca-label" x="30" y="128" text-anchor="start">requests</text>
+<text class="hca-label" x="30" y="328" text-anchor="start">requests</text>
+<text class="hca-label" x="740" y="176" text-anchor="start">2. ask Redis</text>
+<text class="hca-label" x="365" y="128" text-anchor="middle">1</text>
+<text class="hca-label" x="365" y="328" text-anchor="middle">1</text>
+<text class="hca-label" x="740" y="296" text-anchor="start">2. ask Redis</text>
+<text class="hca-label" x="640" y="32" text-anchor="middle">3. ask the service</text>
+<text class="hca-label" x="640" y="422" text-anchor="middle">3. ask the service</text>
+<path class="hca-trail hca-info hca-anim hca-1" d="M30 140L190 140" pathLength="160" stroke-dasharray="60 320"/>
+<path class="hca-trail hca-info hca-anim hca-3" d="M330 140L400 140" pathLength="70" stroke-dasharray="35 140"/>
+<path class="hca-trail hca-info hca-anim hca-5" d="M540 140L718 140Q730 140 730 152L730 202" pathLength="252" stroke-dasharray="60 504"/>
+<path class="hca-trail hca-info hca-anim hca-7" d="M260 112L260 52Q260 40 272 40L993 40Q1005 40 1005 52L1005 202" pathLength="979" stroke-dasharray="60 1958"/>
+<path class="hca-trail hca-ok hca-anim hca-9" d="M1005 202L1005 52Q1005 40 993 40L272 40Q260 40 260 52L260 112" pathLength="979" stroke-dasharray="60 1958"/>
+<path class="hca-trail hca-ok hca-anim hca-11" d="M330 140L400 140" pathLength="70" stroke-dasharray="35 140"/>
+<path class="hca-trail hca-ok hca-anim hca-13" d="M540 140L718 140Q730 140 730 152L730 202" pathLength="252" stroke-dasharray="60 504"/>
+<path class="hca-trail hca-info hca-anim hca-26" d="M30 140L190 140" pathLength="160" stroke-dasharray="60 320"/>
+<path class="hca-trail hca-info hca-anim hca-28" d="M330 140L400 140" pathLength="70" stroke-dasharray="35 140"/>
+<path class="hca-trail hca-ok hca-anim hca-30" d="M400 140L330 140" pathLength="70" stroke-dasharray="35 140"/>
+<path class="hca-trail hca-info hca-anim hca-32" d="M30 140L190 140" pathLength="160" stroke-dasharray="60 320"/>
+<path class="hca-trail hca-info hca-anim hca-34" d="M330 140L400 140" pathLength="70" stroke-dasharray="35 140"/>
+<path class="hca-trail hca-ok hca-anim hca-36" d="M400 140L330 140" pathLength="70" stroke-dasharray="35 140"/>
+<path class="hca-trail hca-info hca-anim hca-38" d="M30 140L190 140" pathLength="160" stroke-dasharray="60 320"/>
+<path class="hca-trail hca-info hca-anim hca-40" d="M330 140L400 140" pathLength="70" stroke-dasharray="35 140"/>
+<path class="hca-trail hca-ok hca-anim hca-42" d="M400 140L330 140" pathLength="70" stroke-dasharray="35 140"/>
+<path class="hca-trail hca-info hca-anim hca-48" d="M30 340L190 340" pathLength="160" stroke-dasharray="60 320"/>
+<path class="hca-trail hca-info hca-anim hca-50" d="M330 340L400 340" pathLength="70" stroke-dasharray="35 140"/>
+<path class="hca-trail hca-info hca-anim hca-52" d="M540 340L718 340Q730 340 730 328L730 258" pathLength="272" stroke-dasharray="60 544"/>
+<path class="hca-trail hca-ok hca-anim hca-54" d="M730 258L730 328Q730 340 718 340L540 340" pathLength="272" stroke-dasharray="60 544"/>
+<path class="hca-trail hca-info hca-anim hca-64" d="M30 140L190 140" pathLength="160" stroke-dasharray="60 320"/>
+<path class="hca-trail hca-info hca-anim hca-66" d="M330 140L400 140" pathLength="70" stroke-dasharray="35 140"/>
+<path class="hca-trail hca-info hca-anim hca-68" d="M260 112L260 52Q260 40 272 40L993 40Q1005 40 1005 52L1005 202" pathLength="979" stroke-dasharray="60 1958"/>
+<path class="hca-trail hca-bad hca-anim hca-70" d="M1005 202L1005 52Q1005 40 993 40L272 40Q260 40 260 52L260 112" pathLength="979" stroke-dasharray="60 1958"/>
+<path class="hca-trail hca-info hca-anim hca-79" d="M30 340L190 340" pathLength="160" stroke-dasharray="60 320"/>
+<path class="hca-trail hca-info hca-anim hca-81" d="M330 340L400 340" pathLength="70" stroke-dasharray="35 140"/>
+<path class="hca-trail hca-info hca-anim hca-83" d="M540 340L718 340Q730 340 730 328L730 258" pathLength="272" stroke-dasharray="60 544"/>
+<path class="hca-trail hca-info hca-anim hca-85" d="M260 368L260 418Q260 430 272 430L993 430Q1005 430 1005 418L1005 258" pathLength="979" stroke-dasharray="60 1958"/>
+<path class="hca-trail hca-ok hca-anim hca-87" d="M1005 258L1005 418Q1005 430 993 430L272 430Q260 430 260 418L260 368" pathLength="979" stroke-dasharray="60 1958"/>
+<rect class="hca-node" x="190" y="112" width="140" height="56" rx="10"/>
+<text class="hca-name" x="260" y="137">Plugin</text>
+<text class="hca-sub" x="260" y="154">http source</text>
+<rect class="hca-node" x="400" y="112" width="140" height="56" rx="10"/>
+<text class="hca-name" x="470" y="137">Memory</text>
+<text class="hca-sub" x="470" y="154">10,000 addresses</text>
+<rect class="hca-node" x="190" y="312" width="140" height="56" rx="10"/>
+<text class="hca-name" x="260" y="337">Plugin</text>
+<text class="hca-sub" x="260" y="354">http source</text>
+<rect class="hca-node" x="400" y="312" width="140" height="56" rx="10"/>
+<text class="hca-name" x="470" y="337">Memory</text>
+<text class="hca-sub" x="470" y="354">10,000 addresses</text>
+<rect class="hca-node" x="650" y="202" width="160" height="56" rx="10"/>
+<text class="hca-name" x="730" y="227">Redis or Valkey</text>
+<text class="hca-sub" x="730" y="244">optional, shared</text>
+<rect class="hca-node" x="920" y="202" width="170" height="56" rx="10"/>
+<text class="hca-name" x="1005" y="227">HTTP service</text>
+<text class="hca-sub" x="1005" y="244">the provider you pick</text>
+<circle class="hca-dot hca-info hca-anim hca-0" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-2" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-4" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-6" r="6.5"/>
+<circle class="hca-dot hca-ok hca-anim hca-8" r="6.5"/>
+<circle class="hca-dot hca-ok hca-anim hca-10" r="6.5"/>
+<circle class="hca-dot hca-ok hca-anim hca-12" r="6.5"/>
+<rect class="hca-glow hca-log hca-anim hca-14" x="400" y="112" width="140" height="56" rx="10"/>
+<rect class="hca-glow hca-log hca-anim hca-16" x="650" y="202" width="160" height="56" rx="10"/>
+<rect class="hca-glow hca-ok hca-anim hca-18" x="920" y="202" width="170" height="56" rx="10"/>
+<rect class="hca-glow hca-ok hca-anim hca-19" x="190" y="112" width="140" height="56" rx="10"/>
+<rect class="hca-glow hca-ok hca-anim hca-21" x="400" y="112" width="140" height="56" rx="10"/>
+<rect class="hca-glow hca-ok hca-anim hca-22" x="650" y="202" width="160" height="56" rx="10"/>
+<text class="hca-caption hca-anim hca-24"><tspan x="560" y="485">Nobody has asked for this address yet: the service answers</tspan><tspan x="560" y="507">once, and memory and Redis keep the answer for http.cacheTTL.</tspan></text>
+<circle class="hca-dot hca-info hca-anim hca-25" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-27" r="6.5"/>
+<circle class="hca-dot hca-ok hca-anim hca-29" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-31" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-33" r="6.5"/>
+<circle class="hca-dot hca-ok hca-anim hca-35" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-37" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-39" r="6.5"/>
+<circle class="hca-dot hca-ok hca-anim hca-41" r="6.5"/>
+<rect class="hca-glow hca-ok hca-anim hca-43" x="400" y="112" width="140" height="56" rx="10"/>
+<rect class="hca-glow hca-ok hca-anim hca-45" x="190" y="112" width="140" height="56" rx="10"/>
+<text class="hca-caption hca-anim hca-46"><tspan x="560" y="485">From then on the answer comes from memory, with no network call.</tspan></text>
+<circle class="hca-dot hca-info hca-anim hca-47" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-49" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-51" r="6.5"/>
+<circle class="hca-dot hca-ok hca-anim hca-53" r="6.5"/>
+<rect class="hca-glow hca-log hca-anim hca-55" x="400" y="312" width="140" height="56" rx="10"/>
+<rect class="hca-glow hca-ok hca-anim hca-57" x="650" y="202" width="160" height="56" rx="10"/>
+<rect class="hca-glow hca-ok hca-anim hca-59" x="400" y="312" width="140" height="56" rx="10"/>
+<rect class="hca-glow hca-ok hca-anim hca-61" x="190" y="312" width="140" height="56" rx="10"/>
+<text class="hca-caption hca-anim hca-62"><tspan x="560" y="485">With Redis, a second Traefik reuses the answer the first one</tspan><tspan x="560" y="507">stored, and so does an instance that has just restarted.</tspan></text>
+<circle class="hca-dot hca-info hca-anim hca-63" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-65" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-67" r="6.5"/>
+<circle class="hca-dot hca-bad hca-anim hca-69" r="6.5"/>
+<rect class="hca-glow hca-log hca-anim hca-71" x="400" y="112" width="140" height="56" rx="10"/>
+<rect class="hca-glow hca-bad hca-anim hca-73" x="920" y="202" width="170" height="56" rx="10"/>
+<rect class="hca-glow hca-bad hca-anim hca-74" x="400" y="112" width="140" height="56" rx="10"/>
+<rect class="hca-glow hca-bad hca-anim hca-76" x="190" y="112" width="140" height="56" rx="10"/>
+<text class="hca-caption hca-anim hca-77"><tspan x="560" y="485">If the service fails, the failure is remembered for 10 seconds,</tspan><tspan x="560" y="507">so an outage does not make every request wait for the timeout.</tspan></text>
+<circle class="hca-dot hca-info hca-anim hca-78" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-80" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-82" r="6.5"/>
+<circle class="hca-dot hca-info hca-anim hca-84" r="6.5"/>
+<circle class="hca-dot hca-ok hca-anim hca-86" r="6.5"/>
+<rect class="hca-glow hca-log hca-anim hca-88" x="400" y="312" width="140" height="56" rx="10"/>
+<rect class="hca-glow hca-bad hca-anim hca-90" x="650" y="202" width="160" height="56" rx="10"/>
+<rect class="hca-glow hca-ok hca-anim hca-92" x="920" y="202" width="170" height="56" rx="10"/>
+<rect class="hca-glow hca-ok hca-anim hca-93" x="400" y="312" width="140" height="56" rx="10"/>
+<rect class="hca-glow hca-ok hca-anim hca-95" x="190" y="312" width="140" height="56" rx="10"/>
+<text class="hca-caption hca-anim hca-96"><tspan x="560" y="485">Redis is never required. If it does not answer, the</tspan><tspan x="560" y="507">plugin asks the service and keeps the answer in memory.</tspan></text>
+<g class="hca-anim hca-15"><rect class="hca-dot hca-log" x="445" y="92" width="50" height="24" rx="12"/><text class="hca-badge" x="470" y="109">miss</text></g>
+<g class="hca-anim hca-17"><rect class="hca-dot hca-log" x="705" y="182" width="50" height="24" rx="12"/><text class="hca-badge" x="730" y="199">miss</text></g>
+<g class="hca-anim hca-20"><rect class="hca-dot hca-ok" x="437" y="92" width="66" height="24" rx="12"/><text class="hca-badge" x="470" y="109">stored</text></g>
+<g class="hca-anim hca-23"><rect class="hca-dot hca-ok" x="697" y="182" width="66" height="24" rx="12"/><text class="hca-badge" x="730" y="199">stored</text></g>
+<g class="hca-anim hca-44"><rect class="hca-dot hca-ok" x="449" y="92" width="42" height="24" rx="12"/><text class="hca-badge" x="470" y="109">hit</text></g>
+<g class="hca-anim hca-56"><rect class="hca-dot hca-log" x="445" y="292" width="50" height="24" rx="12"/><text class="hca-badge" x="470" y="309">miss</text></g>
+<g class="hca-anim hca-58"><rect class="hca-dot hca-ok" x="709" y="182" width="42" height="24" rx="12"/><text class="hca-badge" x="730" y="199">hit</text></g>
+<g class="hca-anim hca-60"><rect class="hca-dot hca-ok" x="437" y="292" width="66" height="24" rx="12"/><text class="hca-badge" x="470" y="309">stored</text></g>
+<g class="hca-anim hca-72"><rect class="hca-dot hca-log" x="445" y="92" width="50" height="24" rx="12"/><text class="hca-badge" x="470" y="109">miss</text></g>
+<g class="hca-anim hca-75"><rect class="hca-dot hca-bad" x="413" y="92" width="114" height="24" rx="12"/><text class="hca-badge" x="470" y="109">failed: 10 s</text></g>
+<g class="hca-anim hca-89"><rect class="hca-dot hca-log" x="445" y="292" width="50" height="24" rx="12"/><text class="hca-badge" x="470" y="309">miss</text></g>
+<g class="hca-anim hca-91"><rect class="hca-dot hca-bad" x="705" y="182" width="50" height="24" rx="12"/><text class="hca-badge" x="730" y="199">down</text></g>
+<g class="hca-anim hca-94"><rect class="hca-dot hca-ok" x="437" y="292" width="66" height="24" rx="12"/><text class="hca-badge" x="470" y="309">stored</text></g>
+<text class="hca-caption hca-still"><tspan x="560" y="485">Memory first, then Redis if you set it, then the service. An</tspan><tspan x="560" y="507">answer is kept for http.cacheTTL, a failure for 10 seconds.</tspan></text>
+</svg>

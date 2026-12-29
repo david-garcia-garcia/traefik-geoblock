@@ -1,0 +1,190 @@
+<svg class="src" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 470" width="1120" height="470" role="img" aria-labelledby="src-t src-d" data-scenes="[{&quot;label&quot;:&quot;Fill the gaps&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The highest priority answers first. Later sources only fill the fields still empty, and are not asked when nothing is missing.&quot;},{&quot;label&quot;:&quot;One fails&quot;,&quot;at&quot;:7.5,&quot;caption&quot;:&quot;A source that fails is logged and the next ones are asked. The request goes on as long as one of them answers.&quot;},{&quot;label&quot;:&quot;Unknown address&quot;,&quot;at&quot;:14.24,&quot;caption&quot;:&quot;Nobody knows this public address: the country is XX, which your rules can match, and the other headers say null.&quot;}]">
+<title id="src-t">How several sources complete one answer, by priority</title>
+<desc id="src-d">The highest priority answers first. Later sources only fill the fields still empty, and are not asked when nothing is missing. A source that fails is logged and the next ones are asked. The request goes on as long as one of them answers. Nobody knows this public address: the country is XX, which your rules can match, and the other headers say null.</desc>
+<style>
+.src{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#0f172a;--a-muted:#56637a;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#0f766e;--a-plugin:#ecfdf5;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#2563eb;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
+@media (prefers-color-scheme:dark){.src{--a-bg:#111a22;--a-frame:#17232d;--a-border:#334656;--a-node:#1f2e3a;--a-text:#e6f1f5;--a-muted:#a3b4c2;--a-edge:#678093;--a-on:#0c141a;--a-main:#5eead4;--a-plugin:#12302f;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#93c5fd}}
+[data-md-color-scheme=default] .src{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#0f172a;--a-muted:#56637a;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#0f766e;--a-plugin:#ecfdf5;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#2563eb}
+[data-md-color-scheme=slate] .src{--a-bg:#111a22;--a-frame:#17232d;--a-border:#334656;--a-node:#1f2e3a;--a-text:#e6f1f5;--a-muted:#a3b4c2;--a-edge:#678093;--a-on:#0c141a;--a-main:#5eead4;--a-plugin:#12302f;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#93c5fd}
+.src-bg{fill:var(--a-bg);stroke:var(--a-border)}
+.src-frame{fill:var(--a-frame);stroke:var(--a-border);stroke-width:1.5}
+.src-frame.src-plugin{fill:var(--a-plugin);stroke:var(--a-main);stroke-width:2}
+.src-title{fill:var(--a-muted);font-size:13px;font-weight:600}.src-title.src-plugin{fill:var(--a-main)}
+.src-node{fill:var(--a-node);stroke:var(--a-edge);stroke-width:1.5}
+.src-node.src-log{fill:var(--a-log-bg);stroke:var(--a-log);stroke-width:2}
+.src-name{fill:var(--a-text);font-size:14.5px;font-weight:600;text-anchor:middle}
+.src-sub{fill:var(--a-muted);font-size:12px;text-anchor:middle}
+.src-edge{fill:none;stroke:var(--a-edge);stroke-width:1.8}
+.src-edge.src-call{stroke-dasharray:5 4}
+.src-edge.src-log{stroke:var(--a-log);stroke-width:2.4;stroke-dasharray:1 6;stroke-linecap:round}
+.src-edge.src-decision{stroke:var(--a-bad);stroke-width:2}
+.src-label{fill:var(--a-muted);font-size:12.5px}
+.src-label.src-log{fill:var(--a-log);font-weight:600}.src-label.src-decision{fill:var(--a-bad);font-weight:600}
+.src-head-edge{fill:var(--a-edge)}.src-head-log{fill:var(--a-log)}.src-head-decision{fill:var(--a-bad)}
+.src-slot{fill:var(--a-node);stroke:var(--a-bad);stroke-width:1.2}
+.src-badge{fill:var(--a-on);font-size:13px;font-weight:700;text-anchor:middle}
+.src-caption{fill:var(--a-text);font-size:17px;font-weight:600;text-anchor:middle}
+.src-glow{fill-opacity:.13;stroke-width:3}.src-trail{fill:none;stroke-width:6;stroke-linecap:round}
+.src-glow.src-ok,.src-dot.src-ok{fill:var(--a-ok)}.src-glow.src-ok,.src-trail.src-ok{stroke:var(--a-ok)}
+.src-glow.src-bad,.src-dot.src-bad{fill:var(--a-bad)}.src-glow.src-bad,.src-trail.src-bad{stroke:var(--a-bad)}
+.src-glow.src-log,.src-dot.src-log{fill:var(--a-log)}.src-glow.src-log,.src-trail.src-log{stroke:var(--a-log)}
+.src-glow.src-info,.src-dot.src-info{fill:var(--a-info)}.src-glow.src-info,.src-trail.src-info{stroke:var(--a-info)}
+.src-anim{opacity:0;animation:21.07s linear infinite}.src-still{opacity:0}
+@media (prefers-reduced-motion:reduce){.src .src-anim{animation:none}.src-still{opacity:1}}
+.src .src-0{animation-name:src-0}@keyframes src-0{0%{opacity:0}2.325%{opacity:0}2.373%{opacity:1;transform:translate(160px,100px)}4.034%{opacity:1;transform:translate(230px,100px)}4.081%{opacity:0}100%{opacity:0}}
+.src .src-1{animation-name:src-1}@keyframes src-1{0%{opacity:0}2.325%{opacity:0}2.373%{opacity:0.5;stroke-dashoffset:35}4.864%{opacity:0.5;stroke-dashoffset:-70}4.912%{opacity:0}100%{opacity:0}}
+.src .src-2{animation-name:src-2}@keyframes src-2{0%{opacity:0}3.986%{opacity:0}4.034%{opacity:1;transform:translate(345px,128px)}4.718%{transform:translate(345px,190px)}5.049%{transform:translate(375px,190px)}6.02%{opacity:1;transform:translate(375px,278px)}6.068%{opacity:0}100%{opacity:0}}
+.src .src-3{animation-name:src-3}@keyframes src-3{0%{opacity:0}3.986%{opacity:0}4.034%{opacity:0.5;stroke-dashoffset:60}6.683%{opacity:0.5;stroke-dashoffset:-180}6.73%{opacity:0}100%{opacity:0}}
+.src .src-4{animation-name:src-4}@keyframes src-4{0%{opacity:0}5.41%{opacity:0}5.458%{opacity:1;transform:translate(345px,128px)}6.142%{transform:translate(345px,190px)}9.453%{transform:translate(645px,190px)}10.424%{opacity:1;transform:translate(645px,278px)}10.472%{opacity:0}100%{opacity:0}}
+.src .src-5{animation-name:src-5}@keyframes src-5{0%{opacity:0}5.41%{opacity:0}5.458%{opacity:0.5;stroke-dashoffset:60}11.086%{opacity:0.5;stroke-dashoffset:-450}11.134%{opacity:0}100%{opacity:0}}
+.src .src-6{animation-name:src-6}@keyframes src-6{0%{opacity:0}10.377%{opacity:0}10.424%{opacity:1;transform:translate(460px,100px)}12.085%{opacity:1;transform:translate(530px,100px)}12.133%{opacity:0}100%{opacity:0}}
+.src .src-7{animation-name:src-7}@keyframes src-7{0%{opacity:0}10.377%{opacity:0}10.424%{opacity:0.5;stroke-dashoffset:35}12.916%{opacity:0.5;stroke-dashoffset:-70}12.963%{opacity:0}100%{opacity:0}}
+.src .src-8{animation-name:src-8}@keyframes src-8{0%{opacity:0}12.038%{opacity:0}12.085%{opacity:1;transform:translate(645px,128px)}12.769%{transform:translate(645px,190px)}15.749%{transform:translate(915px,190px)}16.721%{opacity:1;transform:translate(915px,278px)}16.768%{opacity:0}100%{opacity:0}}
+.src .src-9{animation-name:src-9}@keyframes src-9{0%{opacity:0}12.038%{opacity:0}12.085%{opacity:0.5;stroke-dashoffset:60}17.383%{opacity:0.5;stroke-dashoffset:-420}17.43%{opacity:0}100%{opacity:0}}
+.src .src-10{animation-name:src-10}@keyframes src-10{0%{opacity:0}3.797%{opacity:0}4.746%{opacity:1}34.644%{opacity:1}35.593%{opacity:0}100%{opacity:0}}
+.src .src-11{animation-name:src-11}@keyframes src-11{0%{opacity:0}5.783%{opacity:0}6.732%{opacity:1}34.644%{opacity:1}35.593%{opacity:0}100%{opacity:0}}
+.src .src-12{animation-name:src-12}@keyframes src-12{0%{opacity:0}5.783%{opacity:0}6.732%{opacity:1}34.644%{opacity:1}35.593%{opacity:0}100%{opacity:0}}
+.src .src-13{animation-name:src-13}@keyframes src-13{0%{opacity:0}10.187%{opacity:0}11.136%{opacity:1}34.644%{opacity:1}35.593%{opacity:0}100%{opacity:0}}
+.src .src-14{animation-name:src-14}@keyframes src-14{0%{opacity:0}10.187%{opacity:0}11.136%{opacity:1}34.644%{opacity:1}35.593%{opacity:0}100%{opacity:0}}
+.src .src-15{animation-name:src-15}@keyframes src-15{0%{opacity:0}11.848%{opacity:0}12.797%{opacity:1}34.644%{opacity:1}35.593%{opacity:0}100%{opacity:0}}
+.src .src-16{animation-name:src-16}@keyframes src-16{0%{opacity:0}16.483%{opacity:0}17.432%{opacity:1}34.644%{opacity:1}35.593%{opacity:0}100%{opacity:0}}
+.src .src-17{animation-name:src-17}@keyframes src-17{0%{opacity:0}16.483%{opacity:0}17.432%{opacity:1}34.644%{opacity:1}35.593%{opacity:0}100%{opacity:0}}
+.src .src-18{animation-name:src-18}@keyframes src-18{0%{opacity:0}16.483%{opacity:0}17.432%{opacity:1}34.644%{opacity:1}35.593%{opacity:0}100%{opacity:0}}
+.src .src-19{animation-name:src-19}@keyframes src-19{0%{opacity:0}0.949%{opacity:1}34.644%{opacity:1}35.593%{opacity:0}100%{opacity:0}}
+.src .src-20{animation-name:src-20}@keyframes src-20{0%{opacity:0}37.919%{opacity:0}37.966%{opacity:1;transform:translate(160px,100px)}39.627%{opacity:1;transform:translate(230px,100px)}39.675%{opacity:0}100%{opacity:0}}
+.src .src-21{animation-name:src-21}@keyframes src-21{0%{opacity:0}37.919%{opacity:0}37.966%{opacity:0.5;stroke-dashoffset:35}40.458%{opacity:0.5;stroke-dashoffset:-70}40.505%{opacity:0}100%{opacity:0}}
+.src .src-22{animation-name:src-22}@keyframes src-22{0%{opacity:0}41.003%{opacity:0}41.051%{opacity:1;transform:translate(460px,100px)}42.712%{opacity:1;transform:translate(530px,100px)}42.759%{opacity:0}100%{opacity:0}}
+.src .src-23{animation-name:src-23}@keyframes src-23{0%{opacity:0}41.003%{opacity:0}41.051%{opacity:0.5;stroke-dashoffset:35}43.542%{opacity:0.5;stroke-dashoffset:-70}43.59%{opacity:0}100%{opacity:0}}
+.src .src-24{animation-name:src-24}@keyframes src-24{0%{opacity:0}42.664%{opacity:0}42.712%{opacity:1;transform:translate(645px,128px)}43.396%{transform:translate(645px,190px)}46.376%{transform:translate(915px,190px)}47.347%{opacity:1;transform:translate(915px,278px)}47.395%{opacity:0}100%{opacity:0}}
+.src .src-25{animation-name:src-25}@keyframes src-25{0%{opacity:0}42.664%{opacity:0}42.712%{opacity:0.5;stroke-dashoffset:60}48.009%{opacity:0.5;stroke-dashoffset:-420}48.057%{opacity:0}100%{opacity:0}}
+.src .src-26{animation-name:src-26}@keyframes src-26{0%{opacity:0}47.3%{opacity:0}47.347%{opacity:1;transform:translate(760px,100px)}49.008%{opacity:1;transform:translate(830px,100px)}49.056%{opacity:0}100%{opacity:0}}
+.src .src-27{animation-name:src-27}@keyframes src-27{0%{opacity:0}47.3%{opacity:0}47.347%{opacity:0.5;stroke-dashoffset:35}49.839%{opacity:0.5;stroke-dashoffset:-70}49.886%{opacity:0}100%{opacity:0}}
+.src .src-28{animation-name:src-28}@keyframes src-28{0%{opacity:0}48.961%{opacity:0}49.008%{opacity:1;transform:translate(945px,128px)}49.693%{transform:translate(945px,190px)}55.983%{transform:translate(375px,190px)}56.955%{opacity:1;transform:translate(375px,278px)}57.002%{opacity:0}100%{opacity:0}}
+.src .src-29{animation-name:src-29}@keyframes src-29{0%{opacity:0}48.961%{opacity:0}49.008%{opacity:0.5;stroke-dashoffset:60}57.617%{opacity:0.5;stroke-dashoffset:-720}57.664%{opacity:0}100%{opacity:0}}
+.src .src-30{animation-name:src-30}@keyframes src-30{0%{opacity:0}50.385%{opacity:0}50.432%{opacity:1;transform:translate(945px,128px)}51.116%{transform:translate(945px,190px)}54.427%{transform:translate(645px,190px)}55.399%{opacity:1;transform:translate(645px,278px)}55.446%{opacity:0}100%{opacity:0}}
+.src .src-31{animation-name:src-31}@keyframes src-31{0%{opacity:0}50.385%{opacity:0}50.432%{opacity:0.5;stroke-dashoffset:60}56.061%{opacity:0.5;stroke-dashoffset:-450}56.108%{opacity:0}100%{opacity:0}}
+.src .src-32{animation-name:src-32}@keyframes src-32{0%{opacity:0}39.39%{opacity:0}40.339%{opacity:1}66.621%{opacity:1}67.571%{opacity:0}100%{opacity:0}}
+.src .src-33{animation-name:src-33}@keyframes src-33{0%{opacity:0}39.39%{opacity:0}40.339%{opacity:1}66.621%{opacity:1}67.571%{opacity:0}100%{opacity:0}}
+.src .src-34{animation-name:src-34}@keyframes src-34{0%{opacity:0}42.475%{opacity:0}43.424%{opacity:1}66.621%{opacity:1}67.571%{opacity:0}100%{opacity:0}}
+.src .src-35{animation-name:src-35}@keyframes src-35{0%{opacity:0}47.11%{opacity:0}48.059%{opacity:1}66.621%{opacity:1}67.571%{opacity:0}100%{opacity:0}}
+.src .src-36{animation-name:src-36}@keyframes src-36{0%{opacity:0}47.11%{opacity:0}48.059%{opacity:1}66.621%{opacity:1}67.571%{opacity:0}100%{opacity:0}}
+.src .src-37{animation-name:src-37}@keyframes src-37{0%{opacity:0}48.771%{opacity:0}49.72%{opacity:1}66.621%{opacity:1}67.571%{opacity:0}100%{opacity:0}}
+.src .src-38{animation-name:src-38}@keyframes src-38{0%{opacity:0}56.717%{opacity:0}57.667%{opacity:1}66.621%{opacity:1}67.571%{opacity:0}100%{opacity:0}}
+.src .src-39{animation-name:src-39}@keyframes src-39{0%{opacity:0}56.717%{opacity:0}57.667%{opacity:1}66.621%{opacity:1}67.571%{opacity:0}100%{opacity:0}}
+.src .src-40{animation-name:src-40}@keyframes src-40{0%{opacity:0}55.161%{opacity:0}56.11%{opacity:1}66.621%{opacity:1}67.571%{opacity:0}100%{opacity:0}}
+.src .src-41{animation-name:src-41}@keyframes src-41{0%{opacity:0}55.161%{opacity:0}56.11%{opacity:1}66.621%{opacity:1}67.571%{opacity:0}100%{opacity:0}}
+.src .src-42{animation-name:src-42}@keyframes src-42{0%{opacity:0}35.593%{opacity:0}36.542%{opacity:1}66.621%{opacity:1}67.571%{opacity:0}100%{opacity:0}}
+.src .src-43{animation-name:src-43}@keyframes src-43{0%{opacity:0}69.896%{opacity:0}69.944%{opacity:1;transform:translate(160px,100px)}71.605%{opacity:1;transform:translate(230px,100px)}71.652%{opacity:0}100%{opacity:0}}
+.src .src-44{animation-name:src-44}@keyframes src-44{0%{opacity:0}69.896%{opacity:0}69.944%{opacity:0.5;stroke-dashoffset:35}72.435%{opacity:0.5;stroke-dashoffset:-70}72.482%{opacity:0}100%{opacity:0}}
+.src .src-45{animation-name:src-45}@keyframes src-45{0%{opacity:0}72.269%{opacity:0}72.316%{opacity:1;transform:translate(460px,100px)}73.977%{opacity:1;transform:translate(530px,100px)}74.025%{opacity:0}100%{opacity:0}}
+.src .src-46{animation-name:src-46}@keyframes src-46{0%{opacity:0}72.269%{opacity:0}72.316%{opacity:0.5;stroke-dashoffset:35}74.808%{opacity:0.5;stroke-dashoffset:-70}74.855%{opacity:0}100%{opacity:0}}
+.src .src-47{animation-name:src-47}@keyframes src-47{0%{opacity:0}74.642%{opacity:0}74.689%{opacity:1;transform:translate(760px,100px)}76.35%{opacity:1;transform:translate(830px,100px)}76.398%{opacity:0}100%{opacity:0}}
+.src .src-48{animation-name:src-48}@keyframes src-48{0%{opacity:0}74.642%{opacity:0}74.689%{opacity:0.5;stroke-dashoffset:35}77.181%{opacity:0.5;stroke-dashoffset:-70}77.228%{opacity:0}100%{opacity:0}}
+.src .src-49{animation-name:src-49}@keyframes src-49{0%{opacity:0}71.367%{opacity:0}72.316%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-50{animation-name:src-50}@keyframes src-50{0%{opacity:0}71.367%{opacity:0}72.316%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-51{animation-name:src-51}@keyframes src-51{0%{opacity:0}73.74%{opacity:0}74.689%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-52{animation-name:src-52}@keyframes src-52{0%{opacity:0}73.74%{opacity:0}74.689%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-53{animation-name:src-53}@keyframes src-53{0%{opacity:0}76.113%{opacity:0}77.062%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-54{animation-name:src-54}@keyframes src-54{0%{opacity:0}76.113%{opacity:0}77.062%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-55{animation-name:src-55}@keyframes src-55{0%{opacity:0}76.825%{opacity:0}77.774%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-56{animation-name:src-56}@keyframes src-56{0%{opacity:0}76.825%{opacity:0}77.774%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-57{animation-name:src-57}@keyframes src-57{0%{opacity:0}78.011%{opacity:0}78.96%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-58{animation-name:src-58}@keyframes src-58{0%{opacity:0}78.011%{opacity:0}78.96%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-59{animation-name:src-59}@keyframes src-59{0%{opacity:0}79.198%{opacity:0}80.147%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-60{animation-name:src-60}@keyframes src-60{0%{opacity:0}79.198%{opacity:0}80.147%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.src .src-61{animation-name:src-61}@keyframes src-61{0%{opacity:0}67.571%{opacity:0}68.52%{opacity:1}99.051%{opacity:1}100%{opacity:0}100%{opacity:0}}
+</style>
+<defs><marker id="src-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="src-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="src-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="src-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="src-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="src-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="src-bg" x="0.5" y="0.5" width="1119" height="469" rx="14"/>
+<rect class="src-frame" x="230" y="214" width="830" height="136" rx="14"/>
+<text class="src-title" x="246" y="236">What the request gets: the first non-empty value of each field</text>
+<path class="src-edge src-request" d="M160 100L230 100" marker-end="url(#src-edge)"/>
+<path class="src-edge src-request" d="M460 100L530 100" marker-end="url(#src-edge)"/>
+<path class="src-edge src-request" d="M760 100L830 100" marker-end="url(#src-edge)"/>
+<text class="src-label" x="495" y="92" text-anchor="middle">then</text>
+<text class="src-label" x="795" y="92" text-anchor="middle">then</text>
+<path class="src-trail src-info src-anim src-1" d="M160 100L230 100" pathLength="70" stroke-dasharray="35 140"/>
+<path class="src-trail src-ok src-anim src-3" d="M345 128L345 178Q345 190 357 190L363 190Q375 190 375 202L375 278" pathLength="180" stroke-dasharray="60 360"/>
+<path class="src-trail src-ok src-anim src-5" d="M345 128L345 178Q345 190 357 190L633 190Q645 190 645 202L645 278" pathLength="450" stroke-dasharray="60 900"/>
+<path class="src-trail src-info src-anim src-7" d="M460 100L530 100" pathLength="70" stroke-dasharray="35 140"/>
+<path class="src-trail src-ok src-anim src-9" d="M645 128L645 178Q645 190 657 190L903 190Q915 190 915 202L915 278" pathLength="420" stroke-dasharray="60 840"/>
+<path class="src-trail src-info src-anim src-21" d="M160 100L230 100" pathLength="70" stroke-dasharray="35 140"/>
+<path class="src-trail src-info src-anim src-23" d="M460 100L530 100" pathLength="70" stroke-dasharray="35 140"/>
+<path class="src-trail src-ok src-anim src-25" d="M645 128L645 178Q645 190 657 190L903 190Q915 190 915 202L915 278" pathLength="420" stroke-dasharray="60 840"/>
+<path class="src-trail src-info src-anim src-27" d="M760 100L830 100" pathLength="70" stroke-dasharray="35 140"/>
+<path class="src-trail src-ok src-anim src-29" d="M945 128L945 178Q945 190 933 190L387 190Q375 190 375 202L375 278" pathLength="720" stroke-dasharray="60 1440"/>
+<path class="src-trail src-ok src-anim src-31" d="M945 128L945 178Q945 190 933 190L657 190Q645 190 645 202L645 278" pathLength="450" stroke-dasharray="60 900"/>
+<path class="src-trail src-info src-anim src-44" d="M160 100L230 100" pathLength="70" stroke-dasharray="35 140"/>
+<path class="src-trail src-info src-anim src-46" d="M460 100L530 100" pathLength="70" stroke-dasharray="35 140"/>
+<path class="src-trail src-info src-anim src-48" d="M760 100L830 100" pathLength="70" stroke-dasharray="35 140"/>
+<rect class="src-node" x="20" y="72" width="140" height="56" rx="10"/>
+<text class="src-name" x="90" y="97">Client IP</text>
+<text class="src-sub" x="90" y="114">one lookup</text>
+<rect class="src-node" x="230" y="72" width="230" height="56" rx="10"/>
+<text class="src-name" x="345" y="97">cityDb</text>
+<text class="src-sub" x="345" y="114">local file · priority: 10</text>
+<rect class="src-node" x="530" y="72" width="230" height="56" rx="10"/>
+<text class="src-name" x="645" y="97">asnDb</text>
+<text class="src-sub" x="645" y="114">local file · priority: 0</text>
+<rect class="src-node" x="830" y="72" width="230" height="56" rx="10"/>
+<text class="src-name" x="945" y="97">remote</text>
+<text class="src-sub" x="945" y="114">HTTP service · priority: -10</text>
+<rect class="src-node" x="255" y="252" width="240" height="52" rx="10"/>
+<text class="src-name" x="375" y="275">country</text>
+<text class="src-sub" x="375" y="292">X-Geo-Country</text>
+<rect class="src-node" x="525" y="252" width="240" height="52" rx="10"/>
+<text class="src-name" x="645" y="275">city</text>
+<text class="src-sub" x="645" y="292">X-Geo-City</text>
+<rect class="src-node" x="795" y="252" width="240" height="52" rx="10"/>
+<text class="src-name" x="915" y="275">asn</text>
+<text class="src-sub" x="915" y="292">X-Geo-Asn</text>
+<circle class="src-dot src-info src-anim src-0" r="6.5"/>
+<circle class="src-dot src-ok src-anim src-2" r="6.5"/>
+<circle class="src-dot src-ok src-anim src-4" r="6.5"/>
+<circle class="src-dot src-info src-anim src-6" r="6.5"/>
+<circle class="src-dot src-ok src-anim src-8" r="6.5"/>
+<rect class="src-glow src-ok src-anim src-10" x="230" y="72" width="230" height="56" rx="10"/>
+<rect class="src-glow src-ok src-anim src-11" x="255" y="252" width="240" height="52" rx="10"/>
+<rect class="src-glow src-ok src-anim src-13" x="525" y="252" width="240" height="52" rx="10"/>
+<rect class="src-glow src-ok src-anim src-15" x="530" y="72" width="230" height="56" rx="10"/>
+<rect class="src-glow src-ok src-anim src-16" x="795" y="252" width="240" height="52" rx="10"/>
+<text class="src-caption src-anim src-19"><tspan x="560" y="425">The highest priority answers first. Later sources only fill the</tspan><tspan x="560" y="447">fields still empty, and are not asked when nothing is missing.</tspan></text>
+<circle class="src-dot src-info src-anim src-20" r="6.5"/>
+<circle class="src-dot src-info src-anim src-22" r="6.5"/>
+<circle class="src-dot src-ok src-anim src-24" r="6.5"/>
+<circle class="src-dot src-info src-anim src-26" r="6.5"/>
+<circle class="src-dot src-ok src-anim src-28" r="6.5"/>
+<circle class="src-dot src-ok src-anim src-30" r="6.5"/>
+<rect class="src-glow src-bad src-anim src-32" x="230" y="72" width="230" height="56" rx="10"/>
+<rect class="src-glow src-ok src-anim src-34" x="530" y="72" width="230" height="56" rx="10"/>
+<rect class="src-glow src-ok src-anim src-35" x="795" y="252" width="240" height="52" rx="10"/>
+<rect class="src-glow src-ok src-anim src-37" x="830" y="72" width="230" height="56" rx="10"/>
+<rect class="src-glow src-ok src-anim src-38" x="255" y="252" width="240" height="52" rx="10"/>
+<rect class="src-glow src-ok src-anim src-40" x="525" y="252" width="240" height="52" rx="10"/>
+<text class="src-caption src-anim src-42"><tspan x="560" y="425">A source that fails is logged and the next ones are asked.</tspan><tspan x="560" y="447">The request goes on as long as one of them answers.</tspan></text>
+<circle class="src-dot src-info src-anim src-43" r="6.5"/>
+<circle class="src-dot src-info src-anim src-45" r="6.5"/>
+<circle class="src-dot src-info src-anim src-47" r="6.5"/>
+<rect class="src-glow src-log src-anim src-49" x="230" y="72" width="230" height="56" rx="10"/>
+<rect class="src-glow src-log src-anim src-51" x="530" y="72" width="230" height="56" rx="10"/>
+<rect class="src-glow src-log src-anim src-53" x="830" y="72" width="230" height="56" rx="10"/>
+<rect class="src-glow src-log src-anim src-55" x="255" y="252" width="240" height="52" rx="10"/>
+<rect class="src-glow src-log src-anim src-57" x="525" y="252" width="240" height="52" rx="10"/>
+<rect class="src-glow src-log src-anim src-59" x="795" y="252" width="240" height="52" rx="10"/>
+<text class="src-caption src-anim src-61"><tspan x="560" y="425">Nobody knows this public address: the country is XX, which</tspan><tspan x="560" y="447">your rules can match, and the other headers say null.</tspan></text>
+<g class="src-anim src-12"><rect class="src-dot src-ok" x="358" y="313" width="34" height="24" rx="12"/><text class="src-badge" x="375" y="330">DE</text></g>
+<g class="src-anim src-14"><rect class="src-dot src-ok" x="612" y="313" width="66" height="24" rx="12"/><text class="src-badge" x="645" y="330">Berlin</text></g>
+<g class="src-anim src-17"><rect class="src-dot src-ok" x="890" y="313" width="50" height="24" rx="12"/><text class="src-badge" x="915" y="330">3320</text></g>
+<g class="src-anim src-18"><rect class="src-dot src-info" x="900" y="52" width="90" height="24" rx="12"/><text class="src-badge" x="945" y="69">not asked</text></g>
+<g class="src-anim src-33"><rect class="src-dot src-bad" x="312" y="52" width="66" height="24" rx="12"/><text class="src-badge" x="345" y="69">failed</text></g>
+<g class="src-anim src-36"><rect class="src-dot src-ok" x="890" y="313" width="50" height="24" rx="12"/><text class="src-badge" x="915" y="330">3320</text></g>
+<g class="src-anim src-39"><rect class="src-dot src-ok" x="358" y="313" width="34" height="24" rx="12"/><text class="src-badge" x="375" y="330">DE</text></g>
+<g class="src-anim src-41"><rect class="src-dot src-ok" x="612" y="313" width="66" height="24" rx="12"/><text class="src-badge" x="645" y="330">Berlin</text></g>
+<g class="src-anim src-50"><rect class="src-dot src-log" x="300" y="52" width="90" height="24" rx="12"/><text class="src-badge" x="345" y="69">no answer</text></g>
+<g class="src-anim src-52"><rect class="src-dot src-log" x="600" y="52" width="90" height="24" rx="12"/><text class="src-badge" x="645" y="69">no answer</text></g>
+<g class="src-anim src-54"><rect class="src-dot src-log" x="900" y="52" width="90" height="24" rx="12"/><text class="src-badge" x="945" y="69">no answer</text></g>
+<g class="src-anim src-56"><rect class="src-dot src-log" x="358" y="313" width="34" height="24" rx="12"/><text class="src-badge" x="375" y="330">XX</text></g>
+<g class="src-anim src-58"><rect class="src-dot src-log" x="620" y="313" width="50" height="24" rx="12"/><text class="src-badge" x="645" y="330">null</text></g>
+<g class="src-anim src-60"><rect class="src-dot src-log" x="890" y="313" width="50" height="24" rx="12"/><text class="src-badge" x="915" y="330">null</text></g>
+<text class="src-caption src-still"><tspan x="560" y="425">Sources are asked from the highest priority to the</tspan><tspan x="560" y="447">lowest. The first non-empty value of each field wins.</tspan></text>
+</svg>

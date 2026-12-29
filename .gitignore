@@ -30,3 +30,8 @@ testdata/IP2LOCATION-LITE-ASN*.BIN
 
 # APM dependencies
 apm_modules/
+
+# Documentation site
+docs-site/.build/
+docs-site/.site/
+docs-site/__pycache__/
