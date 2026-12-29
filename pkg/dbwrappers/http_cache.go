@@ -63,6 +63,14 @@ type cachedAnswer struct {
 	Failure string `json:"f,omitempty"`
 }
 
+// result is what the lookup returned.
+func (a cachedAnswer) result() (dbprovider.Record, error) {
+	if a.Failure != "" {
+		return dbprovider.Record{}, errors.New(a.Failure)
+	}
+	return a.Record, nil
+}
+
 // CachedHTTP is an HTTPSource behind a cache. Middlewares with the same row share one.
 type CachedHTTP struct {
 	source *HTTPSource
@@ -74,6 +82,9 @@ type CachedHTTP struct {
 	// keyPrefix separates rows that share a Redis.
 	keyPrefix string
 	redis     *simpleredis.SimpleRedis
+	// coalesce makes requests that miss the same IP together share one call. Off under Yaegi v0.
+	coalesce bool
+	flights  httpFlights
 	// redisWarned is the unix time of the last Redis warning.
 	redisWarned atomic.Int64
 	logger      *slog.Logger
@@ -115,6 +126,11 @@ func rowDigest(values ...any) string {
 func newCachedHTTP(cfg HTTPConfig, fields FieldMap, logger *slog.Logger) (*CachedHTTP, error) {
 	source := NewHTTPSource(cfg, logger)
 	c := &CachedHTTP{source: source, fields: fields, logger: source.logger}
+	c.flights.running = map[string]*httpFlight{}
+	c.coalesce = !runsInYaegiV0()
+	if !c.coalesce {
+		c.logger.Info("simultaneous lookups of one IP do not share a call: that needs Yaegi v2 or the plugin compiled into Traefik", "key", cfg.Key)
+	}
 	if cfg.CacheTTL <= 0 {
 		return c, nil
 	}
@@ -205,15 +221,12 @@ func (c *CachedHTTP) LookupRecord(ctx context.Context, ip string) (dbprovider.Re
 	if err != nil || ipAddr == nil {
 		return dbprovider.Record{}, err
 	}
-	if c.answers == nil {
-		return c.source.LookupRecord(ctx, ip, c.fields)
-	}
 	key := c.keyPrefix + ipAddr.String()
 	if answer, found := c.cached(ctx, key); found {
-		if answer.Failure != "" {
-			return dbprovider.Record{}, errors.New(answer.Failure)
-		}
-		return answer.Record, nil
+		return answer.result()
+	}
+	if c.coalesce {
+		return c.lookupShared(ctx, key, ip)
 	}
 	rec, err := c.source.LookupRecord(ctx, ip, c.fields)
 	if err != nil && ctx.Err() != nil {
@@ -227,6 +240,9 @@ func (c *CachedHTTP) LookupRecord(ctx context.Context, ip string) (dbprovider.Re
 // cached returns the kept result for key. A real answer wins over a failure: of two lookups that
 // overlap, the one that failed may end last.
 func (c *CachedHTTP) cached(ctx context.Context, key string) (cachedAnswer, bool) {
+	if c.answers == nil {
+		return cachedAnswer{}, false
+	}
 	data, found, err := c.answers.Get(ctx, key)
 	c.reportRedis(ctx, err)
 	if found {
@@ -244,6 +260,9 @@ func (c *CachedHTTP) cached(ctx context.Context, key string) (cachedAnswer, bool
 
 // keep stores the result of one call to the service.
 func (c *CachedHTTP) keep(ctx context.Context, key string, rec dbprovider.Record, lookupErr error) {
+	if c.answers == nil {
+		return
+	}
 	answer := cachedAnswer{Record: rec}
 	if lookupErr != nil {
 		answer.Failure = lookupErr.Error()

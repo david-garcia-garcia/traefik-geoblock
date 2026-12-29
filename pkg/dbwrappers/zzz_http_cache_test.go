@@ -72,9 +72,17 @@ func openCached(t *testing.T, cfg HTTPConfig, logger *slog.Logger) *CachedHTTP {
 	return source
 }
 
-func wantCountry(t *testing.T, source *CachedHTTP, ip, want string) {
+// lookupAndStore returns once the answer is stored too: a shared call hands it out first.
+func lookupAndStore(t *testing.T, source *CachedHTTP, ip string) (dbprovider.Record, error) {
 	t.Helper()
 	rec, err := source.LookupRecord(context.Background(), ip)
+	waitForNoFlights(t, source)
+	return rec, err
+}
+
+func wantCountry(t *testing.T, source *CachedHTTP, ip, want string) {
+	t.Helper()
+	rec, err := lookupAndStore(t, source, ip)
 	if err != nil || rec.Country != want {
 		t.Errorf("%s: got %+v, %v; want country %q", ip, rec, err, want)
 	}
@@ -86,7 +94,7 @@ func TestCachedHTTP_AnswersFromMemoryUntilTheTTL(t *testing.T) {
 	now := time.Now()
 	source.answers.(*memoryStore).entries.SetNowForTest(func() time.Time { return now })
 	for range [3]int{} {
-		rec, err := source.LookupRecord(context.Background(), "8.8.8.8")
+		rec, err := lookupAndStore(t, source, "8.8.8.8")
 		if err != nil || rec != (dbprovider.Record{Country: "ES", City: "Madrid"}) {
 			t.Fatalf("got %+v, %v", rec, err)
 		}
@@ -139,7 +147,7 @@ func TestCachedHTTP_ShortLivedAnswers(t *testing.T) {
 			now := time.Now()
 			source.retry.SetNowForTest(func() time.Time { return now })
 			for range [2]int{} {
-				rec, err := source.LookupRecord(context.Background(), "8.8.8.8")
+				rec, err := lookupAndStore(t, source, "8.8.8.8")
 				if (err != nil) != reply.wantErr || rec.Country != "" {
 					t.Errorf("got %+v, %v", rec, err)
 				}
@@ -153,10 +161,11 @@ func TestCachedHTTP_ShortLivedAnswers(t *testing.T) {
 	}
 }
 
-// A client that leaves must not make the next client see a failure.
+// A client that leaves must not make the next client see a failure. A shared call has its own test.
 func TestCachedHTTP_CanceledLookupIsNotKept(t *testing.T) {
 	service, cfg := startService(t)
 	source := openCached(t, cfg, nil)
+	source.coalesce = false
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := source.LookupRecord(ctx, "8.8.8.8"); err == nil {
@@ -210,7 +219,7 @@ func TestCachedHTTP_RedisIsSharedBetweenInstances(t *testing.T) {
 	cfg.Redis = HTTPRedisConfig{Address: redis.addr, Password: "redis-pass", Database: 3}
 	wantCountry(t, openCached(t, cfg, nil), "8.8.8.8", "ES")
 	second := openCached(t, cfg, nil)
-	rec, err := second.LookupRecord(context.Background(), "8.8.8.8")
+	rec, err := lookupAndStore(t, second, "8.8.8.8")
 	if err != nil || rec != (dbprovider.Record{Country: "ES", City: "Madrid"}) {
 		t.Errorf("got %+v, %v", rec, err)
 	}
@@ -235,7 +244,7 @@ func TestCachedHTTP_FailureIsNotWrittenToRedis(t *testing.T) {
 	redis := startFakeRedis(t)
 	cfg.Redis.Address = redis.addr
 	source := openCached(t, cfg, nil)
-	if _, err := source.LookupRecord(context.Background(), "8.8.8.8"); err == nil {
+	if _, err := lookupAndStore(t, source, "8.8.8.8"); err == nil {
 		t.Error("want an error")
 	}
 	if redis.saw("SET") {
