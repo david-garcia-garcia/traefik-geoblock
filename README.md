@@ -312,7 +312,7 @@ databaseSources:
 | --- | --- |
 | `url` | `http` or `https` address. `{ip}` is replaced by the client IP and is required. |
 | `headers` | Sent with every request, for example `Authorization` |
-| `fields` | Dotted JSON path to field (`location.country.code: country`, `subdivisions.0.name: region`). For a plain-text response use `$body: country` (`$$body` in Docker Compose labels). |
+| `fields` | Dotted JSON path to field (`location.country.code: country`, `subdivisions.0.name: region`). For a plain-text response use `$body: country` (`$$body` in Docker Compose labels). Docker labels split keys at dots, so nested paths need YAML configuration. |
 | `http.timeout` | Limit for each request, as a duration. Default `750ms`. |
 
 `fieldsPreconfigured`, `archive`, `path` and `defaultFile` do not apply to an `http` row.

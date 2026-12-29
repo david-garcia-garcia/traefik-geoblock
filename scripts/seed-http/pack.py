@@ -12,7 +12,7 @@ DOCROOT = Path("/www")
 LITE_BIN = "IP2LOCATION-LITE-DB1.IPV6.BIN"
 # Answers of the fake lookup service behind /httpsource. Other IPs are a 404.
 GEO_ANSWERS = {
-    "8.8.8.8": {"location": {"country": "nz"}, "city": "Wellington"},
+    "8.8.8.8": {"country": "nz", "city": "Wellington"},
 }
 
 

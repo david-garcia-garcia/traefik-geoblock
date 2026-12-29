@@ -41,8 +41,8 @@ Outside facts: vendor response shapes were read from the public GeoJS and IP2Loc
   By: explore
 - Q: Do nested `http.timeout` and JSON-path `fields` decode through Traefik's config loader under Yaegi?
   Rank: additive asked — new config block; Desired 2
-  Decision: assumed — same nesting as `databaseSources.<key>.headers`; prove it with a Docker/Pester route.
-  By: explore
+  Decision: resolved — the `/httpsource` route under Traefik v3.7.11 decoded `http.timeout`, `priority` and flat `fields`. Docker labels split keys at dots, so a nested JSON path fails plugin creation there; it needs YAML. README says so.
+  By: implement
 - Q: Several client IPs with `CheckAll` mean one request each, and the client chooses how many.
   Rank: additive incidental — follows from existing hop evaluation; no line asks for a limit
   Decision: assumed — warn at start when an http row runs with `CheckAll`, and document `RightmostUntrusted`. No limit.

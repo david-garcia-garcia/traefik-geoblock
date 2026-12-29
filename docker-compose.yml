@@ -401,7 +401,7 @@ services:
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.url=http://seed-http/geo/{ip}.json"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.priority=10"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.http.timeout=2s"
-      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.fields.location.country=country"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.fields.country=country"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.fields.city=city"
 
   # NEW: Additional routes sharing existing middleware definitions
