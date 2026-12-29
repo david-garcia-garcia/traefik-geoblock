@@ -153,6 +153,8 @@ type DatabaseSource struct {
 	Path         string            `json:"path,omitempty" mapstructure:"path"`
 	DefaultFile  string            `json:"defaultFile,omitempty" mapstructure:"defaultFile"`
 	Enabled      *bool             `json:"enabled,omitempty" mapstructure:"enabled"`
+	// LocalCopy false opens a downloaded bin where it is stored, with no temp copy. Omitted is true.
+	LocalCopy *bool `json:"localCopy,omitempty" mapstructure:"localCopy"`
 	// Priority orders sources: higher first, ties by catalog key. Omitted is 0 for every type.
 	Priority int        `json:"priority,omitempty" mapstructure:"priority"`
 	HTTP     HTTPLookup `json:"http,omitempty" mapstructure:"http"`
@@ -472,6 +474,9 @@ func validateDatabaseSources(cfg *Config) error {
 		case dbsource.TypeBIN, dbsource.TypeMMDB, dbwrappers.TypeHTTP:
 		default:
 			return fmt.Errorf("databaseSources.%s: unknown or empty databaseType %q", key, entry.DatabaseType)
+		}
+		if entry.LocalCopy != nil && databaseType != dbsource.TypeBIN {
+			return fmt.Errorf("databaseSources.%s: localCopy is only valid with databaseType %s", key, dbsource.TypeBIN)
 		}
 		fields, err := resolveSourceFields(entry, databaseType)
 		if err != nil {

@@ -67,11 +67,11 @@ type lifecycle struct {
 	format databaseFormat
 	// subject names this wrapper on its log lines: BIN or MMDB.
 	subject string
-	// servesFromFile is true when a published handle keeps reading the file it opened, so
-	// a dated catalog file is served from a temp copy the keep-current writer cannot replace.
-	servesFromFile bool
+	// servesFromCopy opens a temp copy of a dated catalog file instead of that file, so a
+	// handle that keeps reading what it opened does not depend on the catalog directory.
+	servesFromCopy bool
 	// seedFirst opens the bundled defaultFile while a dated file is still pending, so New
-	// does not wait for the copy of that dated file.
+	// does not wait for the copy of that dated file. Without a copy there is no wait.
 	seedFirst bool
 	// allowMissing lets this wrapper start with no file at all and wait for auto-update.
 	allowMissing bool
@@ -136,12 +136,15 @@ func (l *lifecycle) startupSeed(failed string) string {
 }
 
 // chooseStartupTarget picks the file initialize opens for an already resolved path. Only
-// a dated catalog file is copied, and only for a format that keeps reading what it opened.
+// a dated catalog file is copied, and only when this wrapper serves from a copy.
 func (l *lifecycle) chooseStartupTarget(resolved string) openTarget {
 	inPlace := openTarget{openPath: resolved, sourcePath: resolved, reason: reasonInit}
 	latest, err := dbsource.Latest(l.source.Dir, l.source.Key, l.source.DatabaseType)
 	if err != nil || latest == "" || latest != resolved {
 		// Operator seed path or bundled default: no writer replaces it, open it in place.
+		return inPlace
+	}
+	if !l.servesFromCopy {
 		return inPlace
 	}
 	if l.seedFirst {
@@ -154,9 +157,6 @@ func (l *lifecycle) chooseStartupTarget(resolved string) openTarget {
 			// The dated file already won, so a bundled miss is DEBUG only.
 			l.logger.Debug("bundled file not found; opening the dated file", "reason", serr)
 		}
-	}
-	if !l.servesFromFile {
-		return inPlace
 	}
 	copied, cerr := l.createLocalCopy(latest)
 	if cerr != nil {
@@ -240,15 +240,15 @@ func (l *lifecycle) startUpdate() {
 	l.updater = updater
 }
 
-// hotSwap replaces the live handle with newDatabasePath, through a temp copy when the
-// format keeps reading the file it opened. trigger names the swap on the log line.
+// hotSwap replaces the live handle with newDatabasePath, through a temp copy when
+// this wrapper serves from one. trigger names the swap on the log line.
 func (l *lifecycle) hotSwap(newDatabasePath string, trigger dbsource.UpdateTrigger) error {
 	target := openTarget{
 		openPath:   newDatabasePath,
 		sourcePath: newDatabasePath,
 		reason:     updaterReason(trigger),
 	}
-	if l.servesFromFile {
+	if l.servesFromCopy {
 		copied, err := l.createLocalCopy(newDatabasePath)
 		if err != nil {
 			return err

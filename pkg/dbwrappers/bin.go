@@ -36,6 +36,8 @@ type BINConfig struct {
 	AllowMissing    bool
 	DefaultFileName string
 	MinAge          time.Duration
+	// OpenInPlace opens a dated catalog file where it is instead of through a temp copy.
+	OpenInPlace bool
 	// OwnerPlugin is the creating middleware name on BIN log lines. Omitted from the share hash.
 	OwnerPlugin string `json:"-"`
 	// OwnerLevel is the log level for that owner logger. Omitted from the share hash.
@@ -45,7 +47,7 @@ type BINConfig struct {
 }
 
 // BIN is one open IP2Location BIN (file handle) for the shared lifecycle, with
-// temp-copy hot-swap.
+// hot-swap through a temp copy unless OpenInPlace is set.
 //
 // The published handle and its siblings (path, version) are not mutex-protected. A
 // lookup may see a stale Path/Version or a handle from just before/after a hot-swap.
@@ -98,8 +100,9 @@ func newBIN(cfg BINConfig, logger *slog.Logger) (*BIN, error) {
 	w.life = &lifecycle{
 		format:  w,
 		subject: "BIN",
-		// The vendor handle keeps reading the file, so a dated catalog file is served from a copy.
-		servesFromFile: true,
+		// The vendor handle keeps reading the file, so a dated catalog file is served from a
+		// copy unless the operator turned that off.
+		servesFromCopy: !cfg.OpenInPlace,
 		seedFirst:      true,
 		allowMissing:   cfg.AllowMissing,
 		source:         binSourceCfg(cfg),

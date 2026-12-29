@@ -113,6 +113,27 @@ databaseAutoUpdateDir: "/data/geoblock"
 #     - geoblock-db:/data/geoblock
 ```
 
+## Temporary copy
+
+A downloaded `bin` database is copied to the temporary folder of the Traefik process, and lookups read that copy. With a very large file the copy takes time and disk space. Without a bundled file to open meanwhile, Traefik waits for it at startup.
+
+`localCopy: false` opens the file where it is, in `databaseAutoUpdateDir`, both at startup and after an update:
+
+```yaml
+databaseSources:
+  paid:
+    databaseType: bin
+    localCopy: false
+    # url, archive, fieldsPreconfigured, ...
+```
+
+- The bundled file is no longer opened first. It is still the fallback when the download cannot be read.
+- The plugin never changes a file it already stored. Do not overwrite or truncate it from outside while Traefik runs.
+- On a network volume, lookups read over the network until the system has cached the data. Keep the copy if that is too slow.
+- Set the same value on every middleware that uses the same source. Different values open it twice.
+
+A file in `path` and the bundled files are always opened where they are, and an `mmdb` database is loaded into memory, so `localCopy` is an error on any other type.
+
 ## Network access
 
 For automatic updates, allow outbound HTTPS to the vendor you configured:
