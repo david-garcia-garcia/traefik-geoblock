@@ -1,0 +1,16 @@
+issueKey: 2026-12-29-http-source-priority
+jobName: 2026-12-29-http-source-priority
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: traefik-geoblock
+destBranch: master
+qualify: qualified
+src: 85f5c07d35c13d23
+localTests: none
+requirement: requirement.md
+comments: none
+explore: none
+change: none
+pr: none
