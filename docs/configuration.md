@@ -84,7 +84,7 @@ Each entry of `databaseSources`:
 | `fieldsPreconfigured` | none | [Field map of a vendor package](fields-preconfigured.md). This or `fields` is required, not both. |
 | `fields` | none | The same [map, by hand](databases.md#fields). |
 | `priority` | `0` | [Higher is asked first](databases.md#source-priority). |
-| `http` | | Timeout, limits, cache, shared requests and Redis of an [HTTP service](http-lookups.md). |
+| `http` | | Timeout, limits, cache and Redis of an [HTTP service](http-lookups.md). |
 
 ## Logs
 

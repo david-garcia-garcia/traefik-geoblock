@@ -29,7 +29,6 @@ databaseSources:
 | `http.maxIPsPerRequest` | A client request with more public IPs to evaluate than this is blocked without calling the service. Default `10`. Private and loopback IPs do not count; IPs in `allowedIPBlocks` do. With several `http` rows, the lowest value applies. It has no effect with `CheckFirst` or `RightmostUntrusted`, which look up one IP. |
 | `http.cacheTTL` | How long an answer is reused, as a duration. Default `24h`, minimum `1s`. `0` turns the cache off. |
 | `http.cacheMaxEntries` | IPs kept in memory; the least recently used is dropped first. Default `10000`. Failures are counted apart, with the same limit. |
-| `http.coalesceLookups` | `true` sends one request when several client requests for the same uncached IP arrive together. Default `false`. **Only with Yaegi v2 or the plugin compiled into Traefik**: see [One request per IP](#one-request-per-ip). |
 | `http.redis.address` | `host:port` of an optional Redis or Valkey, shared by your Traefik instances. See [Cache](#cache). |
 | `http.redis.username`, `http.redis.password`, `http.redis.database`, `http.redis.tls` | Optional. `tls: true` checks the certificate against the system roots. |
 
@@ -80,35 +79,24 @@ databaseSources:
 - **With Redis, memory keeps an answer for at most 10 minutes** before reading Redis again, so an answer can be up to 10 minutes older than `http.cacheTTL`.
 - **Client IPs are stored in Redis**, in the key, until `http.cacheTTL` ends. Protect access to it: whoever can write there can change a client's country.
 - **Changing `url`, `headers`, `fields` or `http.cacheTTL` starts an empty cache.** Old Redis keys (`geoblock:http:v1:…`) expire on their own.
-- Simultaneous first requests from one IP can each call the service, unless you turn on [`http.coalesceLookups`](#one-request-per-ip).
+- Simultaneous first requests from one IP share one call, except with the old Yaegi interpreter: see [One request per IP](#one-request-per-ip).
 - Some providers limit how long you may store their answers. Check their terms and lower `http.cacheTTL` if needed.
 
 ## One request per IP
 
-A browser opens several connections at once. If its IP is not in the cache yet, each of them calls the service. With `http.coalesceLookups: true` they wait for a single call and share its answer, or its failure:
+A browser opens several connections at once. If its IP is not in the cache yet, those requests wait for a single call to the service and share its answer, or its failure. There is nothing to set. It depends on how Traefik runs the plugin:
 
-```yaml
-databaseSources:
-  geojs:
-    databaseType: http
-    url: "https://get.geojs.io/v1/ip/country/{ip}.json"
-    fields:
-      country: country
-    http:
-      coalesceLookups: true
-```
+| Traefik runs the plugin | Simultaneous requests from one IP |
+| --- | --- |
+| Compiled, for example with [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins) | Share one call |
+| With Yaegi v2: Traefik v3.8 or later with `experimental.defaultRuntimeVersion: v2` | Share one call |
+| With the old Yaegi, the default in Traefik v3.8 and the only one before | Each one calls the service |
 
-> [!WARNING]
-> Turn it on only if Traefik runs the plugin in one of these two ways:
->
-> - **Compiled into Traefik**, for example with [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins).
-> - **With Yaegi v2**: Traefik v3.8 or later with `experimental.defaultRuntimeVersion: v2`. Traefik v3.8 still uses the old interpreter (`v1`) unless you set it.
->
-> The old interpreter mixes up requests that wait at the same time, so some would continue without a country. The plugin does not detect this: it is off by default, and turning it on is up to you.
+The old interpreter mixes up requests that wait at the same time, so the plugin detects it, keeps one call per request and says so in an `info` log line.
 
-- A client that leaves does not end the call, because others may be waiting for it. `http.timeout` still limits it.
+- A client that leaves does not end a shared call, because others may be waiting for it. `http.timeout` still limits it.
 - Each Traefik instance makes its own call, also with Redis.
-- It works with `http.cacheTTL: 0` too: only requests that arrive during a call share it.
+- With `http.cacheTTL: 0`, only requests that arrive during a call share it.
 
 ## Common providers
 
@@ -158,5 +146,5 @@ databaseSources:
 - **It also runs for traffic that is never blocked** (`ignoreVerbs`, excluded paths, `bypassHeaders`, allowed CIDRs), because enrichment comes first.
 - **If it is your only source, a failure follows `banIfError`.** With the default `true`, clients are blocked while the service is down. If another source answers, the failure is only logged; when that source does not know the country either, it is an unknown country and `defaultAllow` decides. A failure is a connection error, a timeout, a status other than 200, a body that is not JSON (unless you use `$body`) or is over 64 KiB, or a country that is not a two-letter code. Redirects are not followed.
 - **Use `ipHeaderStrategy: RightmostUntrusted`.** With `CheckAll`, a client can list several addresses in `X-Forwarded-For` and each one becomes a call, one after another, up to `http.maxIPsPerRequest`. `CheckFirstNonePrivate` does the same while the service is failing. Over that limit, `enrichandblock` blocks the request even if `banIfError` is `false`. `enrich` cannot block, so it looks up the first IPs within the limit and ignores the rest. If they have no country it writes `null`, and the `block` middleware after it applies `banIfError`.
-- **If the client disconnects during a lookup**, the call to the service is canceled and the request does not reach your backend (status `499` in the access log).
+- **If the client disconnects during a lookup**, the request does not reach your backend (status `499` in the access log). The call to the service is canceled too, unless it is [shared](#one-request-per-ip).
 - **Client IPs are sent to that service.** Private, loopback, link-local, multicast and carrier-grade NAT (`100.64.0.0/10`) addresses are not. Prefer `https`, and check the provider's terms.

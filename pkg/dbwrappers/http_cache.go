@@ -63,6 +63,14 @@ type cachedAnswer struct {
 	Failure string `json:"f,omitempty"`
 }
 
+// result is what the lookup returned.
+func (a cachedAnswer) result() (dbprovider.Record, error) {
+	if a.Failure != "" {
+		return dbprovider.Record{}, errors.New(a.Failure)
+	}
+	return a.Record, nil
+}
+
 // CachedHTTP is an HTTPSource behind a cache. Middlewares with the same row share one.
 type CachedHTTP struct {
 	source *HTTPSource
@@ -74,8 +82,9 @@ type CachedHTTP struct {
 	// keyPrefix separates rows that share a Redis.
 	keyPrefix string
 	redis     *simpleredis.SimpleRedis
-	// flights is only used with CoalesceLookups.
-	flights httpFlights
+	// coalesce makes requests that miss the same IP together share one call. Off under Yaegi v0.
+	coalesce bool
+	flights  httpFlights
 	// redisWarned is the unix time of the last Redis warning.
 	redisWarned atomic.Int64
 	logger      *slog.Logger
@@ -118,6 +127,10 @@ func newCachedHTTP(cfg HTTPConfig, fields FieldMap, logger *slog.Logger) (*Cache
 	source := NewHTTPSource(cfg, logger)
 	c := &CachedHTTP{source: source, fields: fields, logger: source.logger}
 	c.flights.running = map[string]*httpFlight{}
+	c.coalesce = !runsInYaegiV0()
+	if !c.coalesce {
+		c.logger.Info("simultaneous lookups of one IP do not share a call: that needs Yaegi v2 or the plugin compiled into Traefik", "key", cfg.Key)
+	}
 	if cfg.CacheTTL <= 0 {
 		return c, nil
 	}
@@ -210,12 +223,9 @@ func (c *CachedHTTP) LookupRecord(ctx context.Context, ip string) (dbprovider.Re
 	}
 	key := c.keyPrefix + ipAddr.String()
 	if answer, found := c.cached(ctx, key); found {
-		if answer.Failure != "" {
-			return dbprovider.Record{}, errors.New(answer.Failure)
-		}
-		return answer.Record, nil
+		return answer.result()
 	}
-	if c.source.cfg.CoalesceLookups {
+	if c.coalesce {
 		return c.lookupShared(ctx, key, ip)
 	}
 	rec, err := c.source.LookupRecord(ctx, ip, c.fields)

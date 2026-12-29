@@ -128,9 +128,6 @@ type HTTPLookup struct {
 	CacheTTL string `json:"cacheTTL,omitempty" mapstructure:"cacheTTL"`
 	// CacheMaxEntries caps the IPs kept in memory. 0 is dbwrappers.DefaultHTTPCacheMaxEntries.
 	CacheMaxEntries int `json:"cacheMaxEntries,omitempty" mapstructure:"cacheMaxEntries"`
-	// CoalesceLookups makes simultaneous requests for an uncached IP share one call. Only for Yaegi v2 or a
-	// plugin compiled into Traefik: it needs a select that Yaegi v0 runs wrong.
-	CoalesceLookups bool `json:"coalesceLookups,omitempty" mapstructure:"coalesceLookups"`
 	// Redis is an optional second cache layer, shared by every Traefik instance that uses it.
 	Redis HTTPRedis `json:"redis,omitempty" mapstructure:"redis"`
 }
@@ -452,7 +449,7 @@ func validateDatabaseSources(cfg *Config) error {
 			continue
 		}
 		if entry.HTTP != (HTTPLookup{}) {
-			return fmt.Errorf("databaseSources.%s: the http settings (http.timeout, http.maxIPsPerRequest, http.cacheTTL, http.cacheMaxEntries, http.coalesceLookups, http.redis) are only valid with databaseType %s", name, dbwrappers.TypeHTTP)
+			return fmt.Errorf("databaseSources.%s: the http settings (http.timeout, http.maxIPsPerRequest, http.cacheTTL, http.cacheMaxEntries, http.redis) are only valid with databaseType %s", name, dbwrappers.TypeHTTP)
 		}
 		c := dbsource.Config{
 			Key:          name,
@@ -545,7 +542,6 @@ func httpSourceConfig(key string, entry DatabaseSource) (dbwrappers.HTTPConfig, 
 
 		CacheTTL:        cacheTTL,
 		CacheMaxEntries: cacheMaxEntries,
-		CoalesceLookups: entry.HTTP.CoalesceLookups,
 		Redis: dbwrappers.HTTPRedisConfig{
 			Address:  strings.TrimSpace(entry.HTTP.Redis.Address),
 			Username: entry.HTTP.Redis.Username,

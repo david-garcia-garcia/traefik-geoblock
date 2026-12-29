@@ -247,14 +247,3 @@ func TestHTTPSource_CachesByDefault(t *testing.T) {
 		}
 	}
 }
-
-func TestHTTPSource_CoalesceLookupsIsOptIn(t *testing.T) {
-	for _, want := range []bool{false, true} {
-		row := httpRow("https://geo.example/{ip}", 0)
-		row.HTTP.CoalesceLookups = want
-		cfg, err := httpSourceConfig("api", row)
-		if err != nil || cfg.CoalesceLookups != want {
-			t.Errorf("got %v, %v; want %v", cfg.CoalesceLookups, err, want)
-		}
-	}
-}

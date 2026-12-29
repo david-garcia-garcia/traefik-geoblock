@@ -1,10 +1,13 @@
 package dbwrappers
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -37,7 +40,7 @@ func startGated(t *testing.T) (*gatedService, HTTPConfig) {
 	t.Cleanup(srv.Close)
 	return service, HTTPConfig{
 		Key: "remote", URL: srv.URL + "/{ip}", Timeout: 5 * time.Second,
-		CacheTTL: time.Hour, CacheMaxEntries: 100, CoalesceLookups: true,
+		CacheTTL: time.Hour, CacheMaxEntries: 100,
 	}
 }
 
@@ -92,12 +95,27 @@ func TestHTTPFlight_WorksWithoutACache(t *testing.T) {
 	service.wantCalls(t, 5)
 }
 
-func TestHTTPFlight_IsOffByDefault(t *testing.T) {
+// What Yaegi v0 does.
+func TestHTTPFlight_OffSendsOneCallPerRequest(t *testing.T) {
 	service, cfg := startGated(t)
-	cfg.CoalesceLookups = false
 	source := openCached(t, cfg, nil)
+	source.coalesce = false
 	burst(t, service, source, 5)
 	service.wantCalls(t, 20)
+}
+
+// make test-yaegi runs this one under Yaegi v0 and says so in the environment.
+func TestCachedHTTP_SharesCallsExceptInYaegiV0(t *testing.T) {
+	inYaegiV0 := os.Getenv("GEOBLOCK_TEST_YAEGI_V0") != ""
+	_, cfg := startGated(t)
+	var logs bytes.Buffer
+	source := openCached(t, cfg, slog.New(slog.NewTextHandler(&logs, nil)))
+	if source.coalesce == inYaegiV0 {
+		t.Errorf("coalesce: got %v, in Yaegi v0: %v", source.coalesce, inYaegiV0)
+	}
+	if got := strings.Contains(logs.String(), "level=INFO") && strings.Contains(logs.String(), "Yaegi v2"); got != inYaegiV0 {
+		t.Errorf("notice logged: %v, in Yaegi v0: %v; logs %q", got, inYaegiV0, logs.String())
+	}
 }
 
 // The client that started the call leaves: it returns at once, the others get the answer.
@@ -154,6 +172,48 @@ func TestHTTPFlight_SharesAFailure(t *testing.T) {
 type panickingTransport struct{}
 
 func (panickingTransport) RoundTrip(_ *http.Request) (*http.Response, error) { panic("broken") }
+
+// lateReader blocks the third Get after it missed: the first client reads twice, the second once.
+type lateReader struct {
+	answerStore
+	reads   int32
+	missed  chan struct{}
+	release chan struct{}
+}
+
+func (s *lateReader) Get(ctx context.Context, key string) (value []byte, found bool, err error) {
+	value, found, err = s.answerStore.Get(ctx, key)
+	if atomic.AddInt32(&s.reads, 1) == 3 {
+		close(s.missed)
+		<-s.release
+	}
+	return value, found, err
+}
+
+// A request reads the cache just before the running call stores its answer, and gets there when it ended.
+func TestHTTPFlight_LateRequestDoesNotCallAgain(t *testing.T) {
+	service, cfg := startGated(t)
+	source := openCached(t, cfg, nil)
+	store := &lateReader{answerStore: source.answers, missed: make(chan struct{}), release: make(chan struct{})}
+	source.answers = store
+	countries := make(chan string, 2)
+	lookup := func() {
+		rec, _ := source.LookupRecord(context.Background(), "8.8.8.8")
+		countries <- rec.Country
+	}
+	go lookup()
+	<-service.arrived
+	go lookup()
+	<-store.missed
+	close(service.gate)
+	first := <-countries
+	waitForNoFlights(t, source)
+	close(store.release)
+	if second := <-countries; first != "US" || second != "US" {
+		t.Errorf("got %q and %q, want US", first, second)
+	}
+	service.wantCalls(t, 1)
+}
 
 type panickingStore struct{}
 
