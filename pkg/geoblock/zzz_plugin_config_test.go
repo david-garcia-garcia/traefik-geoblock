@@ -1286,7 +1286,27 @@ func TestNew_MergedBINAndIPinfo(t *testing.T) {
 	}
 }
 
-func TestNew_JSONLogFormatReachesBINLogger(t *testing.T) {
+func TestNew_JSONLogFormatReachesWrapperLogger(t *testing.T) {
+	t.Run("BIN", func(t *testing.T) {
+		checkWrapperOwnerLog(t, "BIN opened", DatabaseSource{
+			Path:                dbFilePath,
+			DatabaseType:        dbsource.TypeBIN,
+			FieldsPreconfigured: dbwrappers.PresetIP2LocationLite,
+		})
+	})
+	t.Run("MMDB", func(t *testing.T) {
+		checkWrapperOwnerLog(t, "MMDB opened", DatabaseSource{
+			Path:                ipinfoFilePath,
+			DatabaseType:        dbsource.TypeMMDB,
+			FieldsPreconfigured: dbwrappers.PresetIPinfoLite,
+		})
+	})
+}
+
+// checkWrapperOwnerLog opens row and checks that its openedMsg line is JSON and names the
+// middleware as owner_plugin, not plugin.
+func checkWrapperOwnerLog(t *testing.T, openedMsg string, row DatabaseSource) {
+	t.Helper()
 	dbwrappers.Reset()
 	t.Cleanup(dbwrappers.Reset)
 
@@ -1300,11 +1320,7 @@ func TestNew_JSONLogFormatReachesBINLogger(t *testing.T) {
 			LogFormat: "json",
 			DatabaseSources: map[string]DatabaseSource{
 				DefaultIP2LocationCatalogKey: {Enabled: boolPtr(false), DatabaseType: dbsource.TypeBIN},
-				"seed": {
-					Path:                dbFilePath,
-					DatabaseType:        dbsource.TypeBIN,
-					FieldsPreconfigured: dbwrappers.PresetIP2LocationLite,
-				},
+				"seed":                       row,
 			},
 			DisallowedStatusCode: http.StatusForbidden,
 			IPHeaders:            []string{"x-real-ip"},
@@ -1325,14 +1341,17 @@ func TestNew_JSONLogFormatReachesBINLogger(t *testing.T) {
 			t.Errorf("line is not JSON: %v (%s)", err, line)
 			continue
 		}
-		if object["msg"] == "BIN opened" {
+		if object["msg"] == openedMsg {
 			sawOpened = true
 			if object["owner_plugin"] != owner {
 				t.Errorf("owner_plugin: got %v want %s", object["owner_plugin"], owner)
 			}
+			if plugin, ok := object["plugin"]; ok {
+				t.Errorf("unexpected plugin: %v", plugin)
+			}
 		}
 	}
 	if !sawOpened {
-		t.Errorf("expected a \"BIN opened\" line, got: %s", output)
+		t.Errorf("expected a %q line, got: %s", openedMsg, output)
 	}
 }

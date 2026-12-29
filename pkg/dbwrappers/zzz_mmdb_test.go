@@ -35,6 +35,8 @@ func TestOpenMMDB_LookupAndSingleton(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenMMDB: %v", err)
 	}
+	// The owner only names who logs, so another middleware still shares the reader.
+	cfg.OwnerPlugin, cfg.OwnerLevel, cfg.OwnerFormat = "other@test", "debug", "json"
 	b, err := OpenMMDB(holdCtx(t), cfg, testLogger())
 	if err != nil {
 		t.Fatalf("OpenMMDB 2: %v", err)

@@ -83,7 +83,7 @@ func NewBootstrap(name, level, format string) *slog.Logger {
 	return slog.New(handler).With("plugin", name)
 }
 
-// NewOwner creates a slog logger for a shared BIN wrapper from level and format.
+// NewOwner creates a slog logger for a shared database wrapper from level and format.
 // owner_plugin is the middleware that created the singleton; plugin is not set.
 func NewOwner(name, level, format string) *slog.Logger {
 	logLevel, _ := parseLevel(level)
