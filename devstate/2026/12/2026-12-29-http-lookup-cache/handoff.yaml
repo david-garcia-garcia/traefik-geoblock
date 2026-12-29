@@ -1,0 +1,13 @@
+issueKey: 2026-12-29-http-lookup-cache
+jobName: 2026-12-29-http-lookup-cache
+issueHost: local
+issueRef: none
+prHost: github
+repoSlug: traefik-geoblock
+destBranch: master
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: http-lookup-cache
+pr: { id: 112, url: https://github.com/david-garcia-garcia/traefik-geoblock/pull/112 }

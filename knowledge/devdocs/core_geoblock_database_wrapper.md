@@ -23,8 +23,12 @@ A wrapper open flag that lets initialize return with no published handle so keep
 _Avoid_: treating a missing `defaultFile` with no URL as optional
 
 **HTTPSource**:
-The `databaseType: http` lookup (`http.go`): one GET per IP, response mapped through the row `FieldMap`. No file, no Lifecycle, no reclaim entry, no state between lookups.
+The `databaseType: http` lookup (`http.go`): one GET per IP, response mapped through the row `FieldMap`. No file, no Lifecycle, no state between lookups.
 _Avoid_: wrapper; sending an http row through `pkg/dbsource`
+
+**CachedHTTP**:
+An `HTTPSource` behind a cache (`http_cache.go`), singleton per row key and settings in the wrappers reclaim table. Memory is an `lru`; with `http.redis` it is a `layeredcache`.
+_Avoid_: caching in the plugin or in `Combined`; storing the raw response
 
 ## Overview
 
@@ -43,12 +47,16 @@ _Avoid_: wrapper; sending an http row through `pkg/dbsource`
 - `Provider.Close` must not close the shared wrapper.
 - Tests call `dbwrappers.Reset`. Short-grace plugin tests call `ResetWith`.
 
-- For an http row, call `ValidateHTTP` in Prepare, then `NewHTTPSource` and `LookupRecord(ctx, ip, fields)`. A path is a dotted JSON path (a numeric part indexes an array) or `$body` for the whole text. Field `type` is ignored.
+- For an http row, call `ValidateHTTP` in Prepare, then `OpenHTTP` and `LookupRecord(ctx, ip)`. A path is a dotted JSON path (a numeric part indexes an array) or `$body` for the whole text. Field `type` is ignored.
 
 ## Gotchas
 
 - Everything `HTTPSource` returns becomes a request header, and Traefik fails a request whose header value is invalid. **Do** pass new values through `httpValue`, and the country through `httpCountry`.
 - `HTTPSource` errors and logs must not contain the row URL or headers (tokens). `net/http` quotes malformed responses, which may echo them: pass its errors through `withoutRequestURL`.
+- `CachedHTTP` keeps failures and answers without a country for `httpRetryTTL` (10s), in memory only, and never a lookup whose client left. **Do not** give them `http.cacheTTL`: a quota message with status 200 would block a client all day.
+- What `CachedHTTP` reads back becomes headers, so it goes through `decodeAnswer`. Changing the shape of `cachedAnswer` or the JSON names of `Record` needs a new `httpRedisPrefix` version.
+- Convert a `FieldMap` to `map[string]Field` before `json.Marshal`. Yaegi encodes a type with methods held in an `any` as `{}`, so rows with other fields shared one cache. Compiled tests do not show it; `make test-yaegi` runs the cache tests.
+- In plugin tests an IP repeated against one service is answered by the cache. Set `HTTP.CacheTTL = "0"` when a test counts calls.
 - Name the parameters of every callback and method, even as `_`. Yaegi panics when `net/http` calls `func(*http.Request, []*http.Request) error`; compiled tests do not show it.
 
 - Yaegi v2 (Traefik 3.8+) gives a plugin only a read-only `syscall` subset, even with `useUnsafe`. Raw system calls such as `fadvise` load but fail when called, so use `os` functions and `syscall` constants. Yaegi v1 reads `// +build` lines and `_GOOS` file names, not `//go:build`.
@@ -69,6 +77,7 @@ rec, err := w.LookupRecord(ip, fields)
 
 - `pkg/dbwrappers` — BIN, MMDB, `FieldMap`, presets, `Reset`
 - `pkg/dbwrappers/http.go` — `HTTPSource`, `ValidateHTTP`
+- `pkg/dbwrappers/http_cache.go` — `CachedHTTP`, `OpenHTTP`
 - `pkg/dbwrappers/lifecycle.go` — shared open/update/dispose, `databaseFormat`, `readGrace`, `disposeAfterGrace`
 - `pkg/dbwrappers/openreason.go` — `openReason` on the one opened line
 - `vendor/.../traefik-middleware-utilities/reclaim` — wrappers table (`any`)

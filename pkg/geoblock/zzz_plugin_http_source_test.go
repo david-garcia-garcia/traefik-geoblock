@@ -1,6 +1,7 @@
 package geoblock
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -152,6 +153,11 @@ func TestPrepare_HTTPRow(t *testing.T) {
 		{"url without ip", func(row *DatabaseSource) { row.URL = "https://geo.example/" }, "{ip}"},
 		{"timeout is not a duration", func(row *DatabaseSource) { row.HTTP.Timeout = "750" }, "http.timeout"},
 		{"timeout is zero", func(row *DatabaseSource) { row.HTTP.Timeout = "0s" }, "http.timeout"},
+		{"cache ttl is not a duration", func(row *DatabaseSource) { row.HTTP.CacheTTL = "1 day" }, "http.cacheTTL"},
+		{"redis without the cache", func(row *DatabaseSource) {
+			row.HTTP.CacheTTL = "0"
+			row.HTTP.Redis.Address = "redis:6379"
+		}, "http.redis"},
 		{"negative limit", func(row *DatabaseSource) { row.HTTP.MaxIPsPerRequest = -1 }, "http.maxIPsPerRequest"},
 		{"limit on a file row", func(row *DatabaseSource) {
 			*row = seedCatalog(dbFilePath)["seed"]
@@ -214,5 +220,30 @@ func TestOpenCatalogSources_UnusedHTTPRowIsNotOpened(t *testing.T) {
 	}, pluginName)
 	if err == nil || !strings.Contains(err.Error(), "no usable databaseSources") {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// The cache is on by default, keeps the policy, and a rebuilt middleware does not ask the service again.
+func TestHTTPSource_CachesByDefault(t *testing.T) {
+	for cacheTTL, wantCalls := range map[string]int32{"": 1, "0": 4} {
+		rowURL, calls := newGeoService(t, http.StatusOK, "US")
+		row := textRow(rowURL)
+		row.HTTP.CacheTTL = cacheTTL
+		for range [2]int{} {
+			ctx, cancel := context.WithCancel(context.Background())
+			handler, err := newRoute(ctx, &noopHandler{}, swissOnlyConfig(map[string]DatabaseSource{"api": row}), pluginName)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for range [2]int{} {
+				if got := serveForwarded(handler, "8.8.8.8"); got != http.StatusForbidden {
+					t.Errorf("status: got %d", got)
+				}
+			}
+			cancel()
+		}
+		if got := atomic.LoadInt32(calls); got != wantCalls {
+			t.Errorf("cacheTTL %q: service calls %d want %d", cacheTTL, got, wantCalls)
+		}
 	}
 }
