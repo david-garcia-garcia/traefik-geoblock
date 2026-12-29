@@ -48,7 +48,7 @@ _Avoid_: wrapper; sending an http row through `pkg/dbsource`
 ## Gotchas
 
 - Everything `HTTPSource` returns becomes a request header, and Traefik fails a request whose header value is invalid. **Do** pass new values through `httpValue`, and the country through `httpCountry`.
-- `HTTPSource` errors and logs must not contain the row URL or headers (tokens).
+- `HTTPSource` errors and logs must not contain the row URL or headers (tokens). `net/http` quotes malformed responses, which may echo them: pass its errors through `withoutRequestURL`.
 
 - Yaegi v2 (Traefik 3.8+) gives a plugin only a read-only `syscall` subset, even with `useUnsafe`. Raw system calls such as `fadvise` load but fail when called, so use `os` functions and `syscall` constants. Yaegi v1 reads `// +build` lines and `_GOOS` file names, not `//go:build`.
 - MMDB stays in memory: the vendor decoder indexes one `[]byte`, and Yaegi v2 refuses mmap. **Do** open it with `fileutils.ReadFileUncached` + `maxminddb.FromBytes`. After `go mod vendor`, run `scripts/apply-oschwald-yaegi-patch.ps1` so Yaegi never loads upstream mmap / `x/sys` (`incomplete type ifreq`).

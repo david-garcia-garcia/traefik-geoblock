@@ -645,8 +645,9 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
             $response | Should -Match "X-Geo-City:\s*null"
         }
 
-        It "Should not look up a request that lists more IPs than http.maxIPsPerRequest" {
-            $response = (curl -s -H "X-Real-IP: 8.8.8.8,8.8.4.4,1.1.1.1,1.0.0.1" "$script:BaseUrl/httpsource") -join "`n"
+        It "Should ignore the IPs over http.maxIPsPerRequest" {
+            # No source knows the first three; the fourth would be NZ.
+            $response = (curl -s -H "X-Real-IP: 203.0.113.1,203.0.113.2,203.0.113.3,8.8.8.8" "$script:BaseUrl/httpsource") -join "`n"
             $response | Should -Match "X-Ipcountry:\s*null"
         }
     }

@@ -223,6 +223,7 @@ func TestValidateHTTP(t *testing.T) {
 		{"query", "http://geo.example/?ip={ip}", country, true},
 		{"empty", "", country, false},
 		{"no placeholder", "https://geo.example/", country, false},
+		{"encoded placeholder", "https://geo.example/%7Bip%7D", country, false},
 		{"placeholder in fragment", "https://geo.example/lookup#{ip}", country, false},
 		{"placeholder in host", "https://{ip}/country", country, false},
 		{"placeholder in host and path", "https://{ip}.geo.example/{ip}", country, false},
@@ -279,5 +280,30 @@ func TestHTTPSource_ReadmeProviders(t *testing.T) {
 				t.Errorf("got %+v want %+v", got, want)
 			}
 		})
+	}
+}
+
+// A malformed response is quoted in the net/http error, and it may repeat the url and its token.
+func TestHTTPSource_MalformedResponseOmitsItsContent(t *testing.T) {
+	for _, response := range []string{
+		"HTTP/1.1 token=secret\r\n\r\n",
+		"token=secret\r\n\r\n",
+		"HTTP/1.1 200 OK\r\ntoken=secret\r\n\r\n",
+		"HTTP/1.1 200 OK\r\nContent-Length: token=secret\r\n\r\n",
+		"HTTP/1.1 200 OK\r\nTransfer-Encoding: token=secret\r\n\r\n",
+	} {
+		source := newTestHTTPSource(t, func(rw http.ResponseWriter, _ *http.Request) {
+			conn, _, err := rw.(http.Hijacker).Hijack()
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			_, _ = conn.Write([]byte(response))
+			_ = conn.Close()
+		})
+		_, err := source.LookupRecord(context.Background(), "8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}})
+		if err == nil || strings.Contains(err.Error(), "secret") {
+			t.Errorf("%q: got %v", response, err)
+		}
 	}
 }

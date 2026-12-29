@@ -69,7 +69,9 @@ func ValidateHTTP(cfg HTTPConfig, fields FieldMap) error {
 		return fmt.Errorf("url must not have %s in the host", httpIPPlaceholder)
 	}
 	// Only the path and the query reach the service; a fragment is never sent.
-	if !strings.Contains(parsed.Path, httpIPPlaceholder) && !strings.Contains(parsed.RawQuery, httpIPPlaceholder) {
+	// The raw URL is checked because that is where the IP is written: "%7Bip%7D" would never match.
+	sent, _, _ := strings.Cut(cfg.URL, "#")
+	if !strings.Contains(sent, httpIPPlaceholder) {
 		return fmt.Errorf("url must contain %s in the path or query", httpIPPlaceholder)
 	}
 	if _, ok := fields[httpBodyPath]; ok && len(fields) > 1 {
@@ -165,10 +167,6 @@ func (s *HTTPSource) get(ctx context.Context, ipAddr net.IP) ([]byte, error) {
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		// net/http quotes a Location it cannot parse, and that value may echo the request URL.
-		if strings.Contains(err.Error(), "Location header") {
-			return nil, fmt.Errorf("service answered an invalid redirect")
-		}
 		return nil, fmt.Errorf("request failed: %w", withoutRequestURL(err))
 	}
 	defer resp.Body.Close()
@@ -188,13 +186,20 @@ func (s *HTTPSource) get(ctx context.Context, ipAddr net.IP) ([]byte, error) {
 	return body, nil
 }
 
-// withoutRequestURL drops the *url.Error wrapper, whose message quotes the full URL.
+// withoutRequestURL drops the *url.Error wrapper, whose message quotes the full URL. An error about
+// a malformed response quotes that response, which may echo the URL, so it becomes a fixed text.
 func withoutRequestURL(err error) error {
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) && urlErr.Err != nil {
-		return urlErr.Err
+		err = urlErr.Err
 	}
-	return err
+	var netErr net.Error
+	message := err.Error()
+	if errors.As(err, &netErr) || errors.Is(err, context.Canceled) || errors.Is(err, io.EOF) ||
+		strings.HasPrefix(message, "tls: ") || strings.HasPrefix(message, "x509: ") {
+		return err
+	}
+	return fmt.Errorf("the service sent an invalid response")
 }
 
 // httpValueReader returns the function that reads one fields path from body.

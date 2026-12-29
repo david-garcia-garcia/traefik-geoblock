@@ -261,21 +261,91 @@ func TestHTTPSource_LimitsIPsPerRequest(t *testing.T) {
 	}
 }
 
-// A shared enrich middleware does not deny, so it must hand a null country to the block one.
-func TestHTTPSource_LimitInEnrichModeWritesNull(t *testing.T) {
+// Only addresses that would be looked up count: private proxies in the chain are free.
+func TestHTTPSource_LimitCountsOnlyPublicIPs(t *testing.T) {
+	const proxies = "10.0.0.1, 10.0.0.2, 10.0.0.3, 10.0.0.4"
+	for _, strategy := range []string{IPHeaderStrategyCheckAll, IPHeaderStrategyCheckFirstNonePrivate} {
+		rowURL, calls := newGeoService(t, http.StatusOK, "CH")
+		row := textRow(rowURL)
+		row.HTTP.MaxIPsPerRequest = 1
+		cfg := swissOnlyConfig(map[string]DatabaseSource{"api": row})
+		cfg.IPHeaderStrategy = strategy
+		cfg.AllowPrivate = true
+		handler, err := newRoute(holdCtx(t), &noopHandler{}, cfg, pluginName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := serveForwarded(handler, proxies+", 8.8.8.8"); got != http.StatusTeapot || atomic.LoadInt32(calls) != 1 {
+			t.Errorf("%s: status %d, service calls %d", strategy, got, atomic.LoadInt32(calls))
+		}
+	}
+}
+
+// enrich cannot deny, so over the limit it still reports the country of the first hops. A blocked
+// client must not reach a fail-open block middleware as "unknown" by listing more IPs.
+func TestHTTPSource_LimitInEnrichThenBlock(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		country    string
+		banIfError bool
+		wantStatus int
+		wantHeader string
+	}{
+		{"blocked country, fail open", "RU", false, http.StatusForbidden, "RU"},
+		{"allowed country", "CH", true, http.StatusTeapot, "CH"},
+		{"unknown country, fail closed", "-", true, http.StatusForbidden, EnrichNullAlias},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rowURL, calls := newGeoService(t, http.StatusOK, tt.country)
+			enrichCfg := swissOnlyConfig(map[string]DatabaseSource{"api": textRow(rowURL)})
+			enrichCfg.Mode = ModeEnrich
+			enrichCfg.IPHeaders = []string{"cf-connecting-ip", "x-forwarded-for"}
+			blockCfg := swissOnlyConfig(nil)
+			blockCfg.Mode = ModeBlock
+			blockCfg.IPHeaders = enrichCfg.IPHeaders
+			blockCfg.AllowedCountries = nil
+			blockCfg.BlockedCountries = []string{"RU"}
+			blockCfg.DefaultAllow = true
+			blockCfg.BanIfError = tt.banIfError
+			block, err := newRoute(holdCtx(t), &noopHandler{}, blockCfg, "block")
+			if err != nil {
+				t.Fatal(err)
+			}
+			enrich, err := newRoute(holdCtx(t), block, enrichCfg, "enrich")
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			req.Header.Set("Cf-Connecting-Ip", "5.5.5.5")
+			req.Header.Set("X-Forwarded-For", ipList(20))
+			req.Header.Set("X-Country", "CH") // Set by the client
+			rr := httptest.NewRecorder()
+			enrich.ServeHTTP(rr, req)
+			if rr.Code != tt.wantStatus || req.Header.Get("X-Country") != tt.wantHeader {
+				t.Errorf("status %d country %q, want %d %q", rr.Code, req.Header.Get("X-Country"), tt.wantStatus, tt.wantHeader)
+			}
+			if got := atomic.LoadInt32(calls); got != 10 {
+				t.Errorf("service calls: got %d want 10", got)
+			}
+		})
+	}
+}
+
+// The ban page prints the client address, which is a request header.
+func TestBanPage_EscapesClientValues(t *testing.T) {
 	rowURL, _ := newGeoService(t, http.StatusOK, "CH")
 	cfg := swissOnlyConfig(map[string]DatabaseSource{"api": textRow(rowURL)})
-	cfg.Mode = ModeEnrich
-	handler, err := newRoute(holdCtx(t), &noopHandler{}, cfg, pluginName)
+	plugin, err := newTestPlugin(holdCtx(t), cfg, pluginName)
 	if err != nil {
 		t.Fatal(err)
 	}
+	plugin.banHtmlContent = "<p>{{.IP}} {{.Country}}</p>"
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.Header.Set("X-Forwarded-For", ipList(11))
-	req.Header.Set("X-Country", "CH")
-	handler.ServeHTTP(httptest.NewRecorder(), req)
-	if got := req.Header.Get("X-Country"); got != EnrichNullAlias {
-		t.Errorf("country: got %q want %q", got, EnrichNullAlias)
+	req.Header.Set("X-Forwarded-For", "<script>alert(1)</script>")
+	rr := httptest.NewRecorder()
+	plugin.ServeHTTP(rr, req, &noopHandler{})
+	if rr.Code != http.StatusForbidden || strings.Contains(rr.Body.String(), "<script>") {
+		t.Errorf("status %d body %q", rr.Code, rr.Body.String())
 	}
 }
 
@@ -306,6 +376,10 @@ func TestHTTPSource_ClientLeavesDuringLookup(t *testing.T) {
 	row := textRow(srv.URL + "/{ip}")
 	row.HTTP.Timeout = "30s"
 	cfg := swissOnlyConfig(map[string]DatabaseSource{"api": row})
+	// The second source answers without a country, which must not turn the disconnect into a success.
+	other, _ := newGeoService(t, http.StatusOK, `{"city":"Bern"}`)
+	cfg.DatabaseSources["other"] = httpRow(other, -1)
+	cfg.RequestHeaderEnrich = map[string]string{"X-City": "city"}
 	cfg.BanIfError = false
 	cfg.DefaultAllow = true
 	backendCalled := false

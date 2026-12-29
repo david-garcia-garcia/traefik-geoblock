@@ -130,3 +130,15 @@ func TestCombined_FailedSourceIsSkipped(t *testing.T) {
 		t.Errorf("only source: got %v want its error", err)
 	}
 }
+
+func TestCombined_CanceledRequestIsNotAnAnswer(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	_, err := NewCombined([]Named{
+		{Key: "a", Provider: stubProvider{err: context.Canceled}},
+		{Key: "b", Provider: stubProvider{rec: Record{Asn: "AS1"}}},
+	}).Lookup(ctx, "8.8.8.8")
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("got %v want context.Canceled", err)
+	}
+}

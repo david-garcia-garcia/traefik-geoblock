@@ -95,7 +95,7 @@ Format `{action}:{reason}`. These are the values on `X-Geoblock-Decision` (or wh
 | `block:blocked_ip_block` | CIDR in `blockedIPBlocks` or `blockedIPBlocksDir` | Known bad range |
 | `block:blocked_country` | Country is in `blockedCountries` | Request from a blocked region |
 | `block:default_allow` | No rule matched and `defaultAllow` is false | Unknown country, strict config |
-| `block:too_many_ips` | The request has more client IPs than `http.maxIPsPerRequest`. Only with an `http` source. | 50 addresses in `X-Forwarded-For` |
+| `block:too_many_ips` | The request has more public client IPs than `http.maxIPsPerRequest`. Only with an `http` source. | 50 addresses in `X-Forwarded-For` |
 | `block:error` | Lookup failed, or `countryHeader` is missing/`null` in `block` mode, and `banIfError` is true. A skip reason above wins over a failed lookup. | Database lookup failure |
 
 ### Enrich configuration
@@ -315,7 +315,7 @@ databaseSources:
 | `headers` | Sent with every request, for example `Authorization` |
 | `fields` | Dotted JSON path to field (`location.country.code: country`, `subdivisions.0.name: region`). For a plain-text response use `$body: country` (`$$body` in Docker Compose labels). Docker labels split keys at dots, so nested paths need YAML configuration. |
 | `http.timeout` | Limit for each request, as a duration. Default `750ms`. |
-| `http.maxIPsPerRequest` | A client request with more IPs to evaluate than this is blocked without calling the service. Default `10`. With several `http` rows, the lowest value applies. |
+| `http.maxIPsPerRequest` | A client request with more public IPs to evaluate than this is blocked without calling the service. Default `10`. Private and loopback IPs do not count; IPs in `allowedIPBlocks` do. With several `http` rows, the lowest value applies. |
 
 `fieldsPreconfigured`, `archive`, `path` and `defaultFile` do not apply to an `http` row.
 
@@ -385,7 +385,7 @@ databaseSources:
 - **There is no cache yet.** The service is called on every request that needs it, so its latency is added to the request and its quota is spent. It is not called when earlier sources already filled every field you use.
 - **It also runs for traffic that is never blocked** (`ignoreVerbs`, excluded paths, `bypassHeaders`, allowed CIDRs), because enrichment comes first.
 - **If it is your only source, a failure follows `banIfError`.** With the default `true`, clients are blocked while the service is down. If another source answers, the failure is only logged; when that source does not know the country either, it is an unknown country and `defaultAllow` decides. A failure is a connection error, a timeout, a status other than 200, a body that is not JSON (unless you use `$body`) or is over 64 KiB, or a country that is not a two-letter code. Redirects are not followed.
-- **Use `ipHeaderStrategy: RightmostUntrusted`.** With `CheckAll`, a client can list several addresses in `X-Forwarded-For` and each one becomes a call, one after another, up to `http.maxIPsPerRequest`. `CheckFirstNonePrivate` does the same while the service is failing. Over that limit, `enrichandblock` blocks the request even if `banIfError` is `false`. `enrich` cannot block, so it writes `null` headers, and the `block` middleware after it applies `banIfError`.
+- **Use `ipHeaderStrategy: RightmostUntrusted`.** With `CheckAll`, a client can list several addresses in `X-Forwarded-For` and each one becomes a call, one after another, up to `http.maxIPsPerRequest`. `CheckFirstNonePrivate` does the same while the service is failing. Over that limit, `enrichandblock` blocks the request even if `banIfError` is `false`. `enrich` cannot block, so it looks up the first IPs within the limit and ignores the rest. If they have no country it writes `null`, and the `block` middleware after it applies `banIfError`.
 - **If the client disconnects during a lookup**, the call to the service is canceled and the request does not reach your backend (status `499` in the access log).
 - **Client IPs are sent to that service.** Private, loopback, link-local, multicast and carrier-grade NAT (`100.64.0.0/10`) addresses are not. Prefer `https`, and check the provider's terms.
 
@@ -604,7 +604,7 @@ excludedPathsRegex: "^[^/]*/(health|ready|live)$"
 3. `enrich` / `enrichandblock` → lookup and write `countryHeader` + `requestHeaderEnrich`
 4. `enrich` (no block) → pass through
 5. Skip blocking (enrichment already done): `ignoreVerbs`, then `includedPathsRegex` miss, then `excludedPathsRegex` match, then `bypassHeaders`
-6. More client IPs than `http.maxIPsPerRequest` (only with an `http` source) → `block:too_many_ips`
+6. More public client IPs than `http.maxIPsPerRequest` (`enrichandblock` with an `http` source) → `block:too_many_ips`
 7. Lookup failed and `banIfError` → `block:error`
 8. `block` / `enrichandblock` → private and CIDR per selected IP, then country from `countryHeader`
 9. `defaultAllow` if no country rule matched

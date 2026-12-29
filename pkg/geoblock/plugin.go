@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"html"
 	"log/slog"
 	"net"
 	"net/http"
@@ -298,7 +299,8 @@ func openCatalogSources(ctx context.Context, cfg *Config, ownerName string, enri
 
 // usedRecordKeys is the Record keys fields maps that enrich also writes to a header.
 func usedRecordKeys(fields dbwrappers.FieldMap, enrich map[string]string) []string {
-	written := make(map[string]struct{}, len(enrich))
+	// No enrich header is written for a Record without a country, so a row that has it is always useful.
+	written := map[string]struct{}{dbprovider.MetaCountry: {}}
 	for _, recordKey := range enrich {
 		written[recordKey] = struct{}{}
 	}
@@ -390,10 +392,17 @@ func (p Plugin) ServeHTTP(rw http.ResponseWriter, req *http.Request, next http.H
 
 	// 1. Enrich: look up and write countryHeader / requestHeaderEnrich. Does not ban.
 	lookupFailed := false
-	tooManyIPs := p.tooManyIPs(remoteIPs)
+	limitIndex := p.lookupLimitIndex(remoteIPs)
+	tooManyIPs := limitIndex >= 0
+	if tooManyIPs {
+		p.logger.Warn("request lists too many client IPs",
+			"count", len(remoteIPs), "maxIPsPerRequest", p.maxLookupIPs, "remote_addr", req.RemoteAddr)
+	}
 	switch {
+	case tooManyIPs && ModeBlocks(p.mode):
+		p.refuseLookup(req)
 	case tooManyIPs:
-		p.refuseLookup(req, remoteIPs)
+		lookupFailed = p.enrichUpToLimit(req, remoteIPs[:limitIndex], ipChain)
 	case ModeLooksUp(p.mode):
 		lookupFailed = p.enrich(req, remoteIPs, ipChain)
 	}
@@ -432,20 +441,47 @@ func (p Plugin) ServeHTTP(rw http.ResponseWriter, req *http.Request, next http.H
 	next.ServeHTTP(rw, req)
 }
 
-// tooManyIPs reports whether evaluating this request could send more lookups than an http row accepts.
-func (p Plugin) tooManyIPs(remoteIPs []string) bool {
+// lookupLimitIndex is the index of the first hop over maxLookupIPs, or -1. Only hops that would be
+// looked up count, so private proxies in the chain do not use up the limit.
+func (p Plugin) lookupLimitIndex(remoteIPs []string) int {
 	// CheckFirst evaluates one hop however many are listed.
-	return p.maxLookupIPs > 0 && len(remoteIPs) > p.maxLookupIPs && p.ipHeaderStrategy != IPHeaderStrategyCheckFirst
+	if p.maxLookupIPs == 0 || len(remoteIPs) <= p.maxLookupIPs || p.ipHeaderStrategy == IPHeaderStrategyCheckFirst {
+		return -1
+	}
+	lookups := 0
+	for i, ip := range remoteIPs {
+		if net.ParseIP(ip) == nil || privateOrLoopback(ip) {
+			continue
+		}
+		lookups++
+		if lookups > p.maxLookupIPs {
+			return i
+		}
+	}
+	return -1
 }
 
-// refuseLookup writes null on every enrich header. A null country makes a later block middleware
-// treat the request as a lookup failure instead of a private or unknown address.
-func (p Plugin) refuseLookup(req *http.Request, remoteIPs []string) {
+// enrichUpToLimit enriches from the hops within the limit. A mode that cannot block still has to
+// report their country: hiding it would let a blocked client in by listing more IPs. When they
+// have none, the country is null, so a later block middleware applies banIfError.
+func (p Plugin) enrichUpToLimit(req *http.Request, hops []string, ipChain string) (lookupFailed bool) {
+	lookupFailed = p.enrich(req, hops, ipChain)
+	for header, key := range p.requestHeaderEnrich {
+		if key != dbprovider.MetaCountry {
+			continue
+		}
+		if country := req.Header.Get(header); country == PrivateIpCountryAlias || country == UnknownCountryAlias {
+			req.Header.Set(header, EnrichNullAlias)
+		}
+	}
+	return lookupFailed
+}
+
+// refuseLookup writes null on every enrich header, so no value sent by the client survives.
+func (p Plugin) refuseLookup(req *http.Request) {
 	for header := range p.requestHeaderEnrich {
 		req.Header.Set(header, EnrichNullAlias)
 	}
-	p.logger.Warn("request lists too many client IPs; not looked up",
-		"count", len(remoteIPs), "maxIPsPerRequest", p.maxLookupIPs, "remote_addr", req.RemoteAddr)
 }
 
 // clientHops is the evaluated hop list and the chain string ServeHTTP passes to enrich / block / logs.
@@ -774,7 +810,7 @@ func (p Plugin) isBlockedIPBlocks(ipAddr net.IP) (bool, int, error) {
 	return found, prefixLen, err
 }
 
-// Update the serveBanHtml function to use simple string replacement
+// serveBanHtml writes the ban page. Both values can come from request headers, so they are escaped.
 func (p Plugin) serveBanHtml(rw http.ResponseWriter, ip, country, requestMethod string) {
 	if p.banHtmlContent != "" && requestMethod == http.MethodGet {
 		rw.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -782,8 +818,8 @@ func (p Plugin) serveBanHtml(rw http.ResponseWriter, ip, country, requestMethod 
 
 		// Simple string replacements
 		content := p.banHtmlContent
-		content = strings.ReplaceAll(content, "{{.Country}}", country)
-		content = strings.ReplaceAll(content, "{{.IP}}", ip)
+		content = strings.ReplaceAll(content, "{{.Country}}", html.EscapeString(country))
+		content = strings.ReplaceAll(content, "{{.IP}}", html.EscapeString(ip))
 
 		if _, err := rw.Write([]byte(content)); err != nil {
 			p.logger.Warn("failed to write ban HTML response", "error", err)

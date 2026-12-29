@@ -2,6 +2,7 @@ package dbprovider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 )
@@ -62,6 +63,10 @@ func (c *Combined) Lookup(ctx context.Context, ip string) (Record, error) {
 		}
 		rec, err := src.Provider.Lookup(ctx, ip)
 		if err != nil {
+			// The client left. Another source's answer without a country must not hide that.
+			if errors.Is(ctx.Err(), context.Canceled) {
+				return Record{}, err
+			}
 			if firstErr == nil {
 				firstErr = err
 			}
