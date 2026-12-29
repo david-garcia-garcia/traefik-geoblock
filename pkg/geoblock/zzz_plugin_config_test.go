@@ -1265,6 +1265,8 @@ func TestNew_MergedBINAndIPinfo(t *testing.T) {
 		DisallowedStatusCode: http.StatusForbidden,
 		IPHeaders:            []string{"x-real-ip"},
 		IPHeaderStrategy:     IPHeaderStrategyCheckAll,
+		// A source is asked only for fields that are written to a header.
+		RequestHeaderEnrich: map[string]string{"X-Asn": "asn", "X-Continent": "continent"},
 	}, pluginName)
 	if err != nil {
 		t.Fatalf("New: %v", err)

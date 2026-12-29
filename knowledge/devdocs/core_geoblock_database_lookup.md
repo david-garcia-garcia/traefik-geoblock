@@ -16,9 +16,9 @@ Traefik map of request header name → metadata key (`country`, `country_name`, 
 The order in which Lookup asks the catalog rows: higher first, equal values by catalog key. Omitted is 0 for `bin` / `mmdb` and -100 for `http`.
 _Avoid_: weight (a traffic share in Traefik); renaming a row to move it
 
-**Remote source**:
-A source that costs a network request per Lookup (`databaseType: http`). `Combined` calls it only while one of its `FillKeys` is empty.
-_Avoid_: calling an http row a database
+**FillKeys**:
+The Record keys a row maps and the middleware writes to a header. `Combined` calls the row only while one of them is empty. A row without FillKeys is always called.
+_Avoid_: a rule per `databaseType`; the operator orders rows with `priority`
 
 ## Overview
 
@@ -34,8 +34,9 @@ _Avoid_: calling an http row a database
 - MMDB Lookup walks dotted paths from the row map (`country_code`, `country.iso_code`, …). The plugin does not parse `accountId:licenseKey`.
 - `countryHeader` defaults to `X-IPCountry` when omitted. Lookup writes it; block reads it.
 
-- Order, skipping, and the failure rule live in `dbprovider.Combined`. Set `Priority`, `Remote`, and `FillKeys` on `Named`; do not add them to a source.
-- A file source error is dropped when another source answers. A Remote source that maps `country` returns its error when nobody found a country, so `banIfError` applies.
+- Order, skipping, and the failure rule live in `dbprovider.Combined`. Set `Priority` and `FillKeys` on `Named`; do not add them to a source, and do not branch on the source type.
+- A source error is dropped when another source answers, even without a country. Only when every called source fails does `banIfError` apply.
+- `Plugin.Lookup` can leave fields empty that no header uses, because the row that has them was not called.
 - An http row that maps no key written to a header is not opened, and that is logged as a warning.
 
 ## Pattern snippet

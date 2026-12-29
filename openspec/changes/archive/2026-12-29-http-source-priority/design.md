@@ -10,7 +10,7 @@ See proposal.md and the run's explore brief.
 
 ## Decisions
 
-- **`Combined` owns order, skip and failure.** `Named` gains `Priority`, `Remote` and `FillKeys`. Only the merge sees what earlier sources filled.
+- **`Combined` owns order, skip and failure.** `Named` gains `Priority` and `FillKeys`, and the rules are the same for every source type. Only the merge sees what earlier sources filled.
 - **`FillKeys`** is the row's Record keys that the middleware writes to a header. A row with none is not opened, and that is logged.
 - **Failure rule applies to http rows only.** A file source error is still skipped when another source answers, as today.
 - **Timeout is a duration string**, parsed in `Prepare`, so a typo fails plugin creation.

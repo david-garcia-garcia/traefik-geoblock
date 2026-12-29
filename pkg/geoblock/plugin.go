@@ -255,15 +255,13 @@ func (p *Plugin) bindDatabase(life context.Context, cfg *Config) error {
 }
 
 // openCatalogSources opens each enabled row and returns a Combined Lookup. enrich says which
-// Record keys this middleware uses, so an http row is only asked for those.
+// Record keys this middleware uses, so a row is asked only while one of those is empty.
 func openCatalogSources(ctx context.Context, cfg *Config, ownerName string, enrich map[string]string, logger *slog.Logger) (dbprovider.Provider, error) {
 	var sources []dbprovider.Named
 	for _, key := range enabledSourceKeys(cfg) {
 		entry := cfg.DatabaseSources[key]
-		source := dbprovider.Named{Key: key, Priority: sourcePriority(entry)}
+		source := dbprovider.Named{Key: key, Priority: sourcePriority(entry), FillKeys: usedRecordKeys(entry.bound, enrich)}
 		if sourceType(entry) == dbwrappers.TypeHTTP {
-			source.Remote = true
-			source.FillKeys = usedRecordKeys(entry.bound, enrich)
 			if len(source.FillKeys) == 0 {
 				logger.Warn("http source maps no field this middleware uses; it is not queried", "key", key)
 				continue

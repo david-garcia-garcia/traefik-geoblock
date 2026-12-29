@@ -289,7 +289,7 @@ Token and account downloads are operator rows (any key name). Set `archive` on p
 
 ### Source priority
 
-Any row accepts an integer `priority`. The highest is consulted first, and a later source only fills the fields that are still empty. Rows with the same priority go in alphabetical order of their key.
+Any row accepts an integer `priority`. The highest is consulted first. A later source only fills the fields that are still empty, and is not consulted when it has nothing left to add. Rows with the same priority go in alphabetical order of their key.
 
 An omitted `priority` is `0` for `bin` and `mmdb`, and `-100` for `http`, so local databases go before external services unless you say otherwise.
 
@@ -339,7 +339,7 @@ Before you enable one:
 
 - **There is no cache yet.** The service is called on every request that needs it, so its latency is added to the request and its quota is spent. It is not called when earlier sources already filled every field you use.
 - **It also runs for traffic that is never blocked** (`ignoreVerbs`, excluded paths, `bypassHeaders`, allowed CIDRs), because enrichment comes first.
-- **A failure follows `banIfError`** when no other source knows the country. With the default `true`, clients are blocked while the service is down. A failure is a connection error, a timeout, a status other than 200, a body that is not JSON (unless you use `$body`) or is over 64 KiB, or a country that is not a two-letter code. Redirects are not followed.
+- **If it is your only source, a failure follows `banIfError`.** With the default `true`, clients are blocked while the service is down. If another source answers, the failure is only logged; when that source does not know the country either, it is an unknown country and `defaultAllow` decides. A failure is a connection error, a timeout, a status other than 200, a body that is not JSON (unless you use `$body`) or is over 64 KiB, or a country that is not a two-letter code. Redirects are not followed.
 - **Use `ipHeaderStrategy: RightmostUntrusted`.** With `CheckAll`, a client can list many addresses in `X-Forwarded-For` and each one becomes a call, one after another. `CheckFirstNonePrivate` does the same while the service is failing.
 - **Client IPs are sent to that service.** Private, loopback, link-local, multicast and carrier-grade NAT (`100.64.0.0/10`) addresses are not. Prefer `https`, and check the provider's terms.
 

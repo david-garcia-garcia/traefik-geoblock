@@ -84,51 +84,48 @@ func TestCombined_HigherPriorityWins(t *testing.T) {
 	}
 }
 
-func TestCombined_RemoteIsCalledOnlyForMissingKeys(t *testing.T) {
+func TestCombined_SourceIsCalledOnlyForMissingKeys(t *testing.T) {
 	tests := []struct {
 		name  string
-		local Record
+		first Record
 		fill  []string
 		calls int
 	}{
 		{"country known", Record{Country: "US"}, []string{MetaCountry}, 0},
 		{"country missing", Record{}, []string{MetaCountry}, 1},
+		{"no fill keys", Record{Country: "US"}, nil, 1},
 		{"city missing", Record{Country: "US"}, []string{MetaCountry, MetaCity}, 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			calls := 0
 			c := NewCombined([]Named{
-				{Key: "local", Provider: stubProvider{rec: tt.local}},
-				{Key: "remote", Priority: -100, Remote: true, FillKeys: tt.fill,
+				{Key: "first", Provider: stubProvider{rec: tt.first}},
+				{Key: "second", Priority: -100, FillKeys: tt.fill,
 					Provider: countingProvider{stubProvider{rec: Record{Country: "ES", City: "Madrid"}}, &calls}},
 			})
 			if _, err := c.Lookup("8.8.8.8"); err != nil {
 				t.Fatal(err)
 			}
 			if calls != tt.calls {
-				t.Errorf("remote calls: got %d want %d", calls, tt.calls)
+				t.Errorf("second source calls: got %d want %d", calls, tt.calls)
 			}
 		})
 	}
 }
 
-func TestCombined_RemoteFailure(t *testing.T) {
-	remoteErr := errors.New("remote down")
-	lookup := func(localCountry string, priority int, fill ...string) (Record, error) {
-		return NewCombined([]Named{
-			{Key: "local", Provider: stubProvider{rec: Record{Country: localCountry}}},
-			{Key: "remote", Priority: priority, Remote: true, FillKeys: fill, Provider: stubProvider{err: remoteErr}},
+func TestCombined_FailedSourceIsSkipped(t *testing.T) {
+	down := errors.New("source down")
+	for _, priority := range []int{-1, 1} {
+		got, err := NewCombined([]Named{
+			{Key: "works", Provider: stubProvider{rec: Record{Country: "US"}}},
+			{Key: "fails", Priority: priority, FillKeys: []string{MetaCity}, Provider: stubProvider{err: down}},
 		}).Lookup("8.8.8.8")
+		if err != nil || got.Country != "US" {
+			t.Errorf("priority %d: got %+v, %v", priority, got, err)
+		}
 	}
-	if _, err := lookup("", -100, MetaCountry); !errors.Is(err, remoteErr) {
-		t.Errorf("no country: got %v want the remote error", err)
-	}
-	if got, err := lookup("US", 10, MetaCountry); err != nil || got.Country != "US" {
-		t.Errorf("local fallback: got %+v, %v", got, err)
-	}
-	// This remote was only asked for the city, so an unknown country is not its failure.
-	if _, err := lookup("", -100, MetaCity); err != nil {
-		t.Errorf("city only: %v", err)
+	if _, err := NewCombined([]Named{{Key: "fails", Provider: stubProvider{err: down}}}).Lookup("8.8.8.8"); !errors.Is(err, down) {
+		t.Errorf("only source: got %v want its error", err)
 	}
 }

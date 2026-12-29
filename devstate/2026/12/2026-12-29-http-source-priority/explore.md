@@ -37,7 +37,7 @@ Outside facts: vendor response shapes were read from the public GeoJS and IP2Loc
   By: explore
 - Q: What is a country value that is not two letters (an HTML page served with 200, a vendor word for unknown)?
   Rank: additive asked — new source; Desired 5 names the failure rule
-  Decision: assumed — a lookup failure, so `banIfError` decides. Empty, null and `-` mean unknown country. Lowercase is uppercased, because country rules compare exact text.
+  Decision: resolved — a failure of that source. It is skipped when another source answers, and `banIfError` decides when none does (same rule for every source type, chosen by the user). Empty, null and `-` mean unknown country. Lowercase is uppercased, because country rules compare exact text.
   By: explore
 - Q: Do nested `http.timeout` and JSON-path `fields` decode through Traefik's config loader under Yaegi?
   Rank: additive asked — new config block; Desired 2

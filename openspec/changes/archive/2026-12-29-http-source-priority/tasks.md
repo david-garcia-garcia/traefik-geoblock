@@ -1,6 +1,6 @@
 ## 1. Merge
 
-- [x] 1.1 `pkg/dbprovider/combine.go`: `Named.Priority`, `Remote`, `FillKeys`; order, skip and failure rules; tests.
+- [x] 1.1 `pkg/dbprovider/combine.go`: `Named.Priority`, `FillKeys`; order, skip and failure rules; tests.
 
 ## 2. HTTP source
 

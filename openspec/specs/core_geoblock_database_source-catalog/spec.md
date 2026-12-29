@@ -98,7 +98,7 @@ If the operator already defined that key, the plugin MUST keep that row. `defaul
 - **AND** does not derive a plugin directory other than that Search
 
 ### Requirement: Merge fills empty keys only
-Lookup SHALL visit enabled sources in priority order (`Source priority`). For each meta key, the first non-empty value wins. A later source MUST NOT overwrite a non-empty value. An `http` source SHALL be called only while at least one Record key that it maps and that the middleware writes to a header is still empty; an `http` row with no such key SHALL NOT be opened and SHALL be logged as a warning. A source that returns an error SHALL be skipped for that IP. If every called source errors, Lookup SHALL return an error. If an `http` source that maps `country` errors and the merged country is empty, Lookup SHALL return that error. Column sets SHALL come from that row's Field map (preset or operator `fields`).
+Lookup SHALL visit enabled sources in priority order (`Source priority`). For each meta key, the first non-empty value wins. A later source MUST NOT overwrite a non-empty value. A source of any type that maps at least one Record key the middleware writes to a header SHALL be called only while one of those keys is still empty. An `http` row that maps no such key SHALL NOT be opened and SHALL be logged as a warning. A source that returns an error SHALL be skipped for that IP. If every called source errors, Lookup SHALL return an error. Column sets SHALL come from that row's Field map (preset or operator `fields`).
 
 #### Scenario: Two sources fill different keys
 - **WHEN** enabled sources are `default_ip2location` (`fieldsPreconfigured` `ip2location_lite`) and `asnlite` (`fieldsPreconfigured` `ip2location_asn`)
@@ -110,13 +110,13 @@ Lookup SHALL visit enabled sources in priority order (`Source priority`). For ea
 - **WHEN** enabled sources `a_maxmind` and `b_ipinfo` have the same priority and both return a country
 - **THEN** the merged country is the MaxMind value (`a_maxmind` sorts first)
 
-#### Scenario: HTTP source is skipped
-- **WHEN** a local source returned a country and a later `http` source maps only `country`
-- **THEN** the service receives no request
+#### Scenario: Source with nothing left to fill is skipped
+- **WHEN** a source returned a country and a source with a lower priority maps only `country`
+- **THEN** the second source is not called, whatever its `databaseType`
 
-#### Scenario: HTTP failure with no country
-- **WHEN** the local source has no country for the IP and the `http` source that maps `country` fails
-- **THEN** Lookup returns an error and `banIfError` applies
+#### Scenario: One source fails and another answers
+- **WHEN** a `bin` source answers without a country and the `http` source fails
+- **THEN** Lookup succeeds with an empty country
 
 ### Requirement: Operator preset tables live in docs
 The operator-facing tables of `fieldsPreconfigured` names, vendor packages, and Record keys SHALL live in `docs/fields-preconfigured.md`. That file SHALL list every shipped preset name (including aliases). `README.md` SHALL link to `docs/fields-preconfigured.md` from the `fieldsPreconfigured` section and MUST NOT embed the IP2Location package tables.

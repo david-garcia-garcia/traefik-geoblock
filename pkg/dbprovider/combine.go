@@ -10,31 +10,19 @@ type Named struct {
 	Key string
 	// Priority orders sources: higher first, equal priorities by Key.
 	Priority int
-	// Remote marks a source that costs a network request per Lookup. It is called only
-	// while one of FillKeys is empty, and its error survives when no country was found.
-	Remote bool
-	// FillKeys are the Record keys a Remote source can supply and the middleware uses.
+	// FillKeys are the Record keys this source can supply and the middleware uses. The
+	// source is asked only while one of them is empty. No FillKeys means always asked.
 	FillKeys []string
 	Provider Provider
 }
 
 // needed reports whether Lookup has to ask this source, given what is already filled.
 func (n Named) needed(filled Record) bool {
-	if !n.Remote {
+	if len(n.FillKeys) == 0 {
 		return true
 	}
 	for _, key := range n.FillKeys {
 		if filled.Field(key) == "" {
-			return true
-		}
-	}
-	return false
-}
-
-// suppliesCountry reports whether a Remote source was asked for the country.
-func (n Named) suppliesCountry() bool {
-	for _, key := range n.FillKeys {
-		if key == MetaCountry {
 			return true
 		}
 	}
@@ -58,15 +46,14 @@ func NewCombined(sources []Named) *Combined {
 	return &Combined{sources: out}
 }
 
-// Lookup fills empty Record fields from each source. A source error is skipped.
-// If every called source errors, the first error is returned. A Remote source that
-// failed to supply the country is an error too when no other source found one.
+// Lookup fills empty Record fields from each source that is still needed. A source error
+// is skipped. If every called source errors, the first error is returned.
 func (c *Combined) Lookup(ip string) (Record, error) {
 	if c == nil || len(c.sources) == 0 {
 		return Record{}, fmt.Errorf("no catalog sources")
 	}
 	var out Record
-	var firstErr, remoteCountryErr error
+	var firstErr error
 	ok := false
 	for _, src := range c.sources {
 		if !src.needed(out) {
@@ -76,9 +63,6 @@ func (c *Combined) Lookup(ip string) (Record, error) {
 		if err != nil {
 			if firstErr == nil {
 				firstErr = err
-			}
-			if remoteCountryErr == nil && src.Remote && src.suppliesCountry() {
-				remoteCountryErr = err
 			}
 			continue
 		}
@@ -90,9 +74,6 @@ func (c *Combined) Lookup(ip string) (Record, error) {
 			return Record{}, firstErr
 		}
 		return Record{}, fmt.Errorf("no catalog sources")
-	}
-	if out.Country == "" && remoteCountryErr != nil {
-		return Record{}, remoteCountryErr
 	}
 	return out, nil
 }

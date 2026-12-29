@@ -12,8 +12,10 @@ An http row sends one GET per lookup to its `url`, with `{ip}` replaced by the c
 
 `Combined`, the merge step, now owns three rules:
 - Order: higher `priority` first, then the row key. The default is 0 for files and -100 for http, so existing configurations keep their order.
-- Skipping: an http row is called only while a field it maps, and the middleware uses, is still empty.
-- Failure: if an http row that maps the country fails and nobody else found one, the lookup fails and `banIfError` decides. File sources keep their current rule.
+- Skipping: a row is called only while a field it maps, and the middleware uses, is still empty.
+- Failure: unchanged. A failed source is skipped when another one answers; when none does, `banIfError` decides.
+
+The three rules are the same for every source type.
 
 There is no cache, no coalescing of simultaneous lookups, and no shared Redis cache. Each has a debt note. Until the cache lands, the service is called on every request that needs it.
 
@@ -22,7 +24,7 @@ A `/httpsource` route runs an http row with a higher priority inside Traefik, in
 ## What this changes
 **Operators.** `databaseSources` rows accept `databaseType: http` (with `http.timeout`) and `priority`; enabling an http row sends client IPs to that service.
 **Admin users.** None.
-**Developers.** `dbprovider.Named` has `Priority`, `Remote` and `FillKeys`, and `dbwrappers` has `HTTPSource` and `ValidateHTTP`.
+**Developers.** `dbprovider.Named` has `Priority` and `FillKeys`, and `dbwrappers` has `HTTPSource` and `ValidateHTTP`.
 **End users.** None.
 
 ## Merge readiness
