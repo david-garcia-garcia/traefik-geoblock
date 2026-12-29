@@ -298,6 +298,9 @@ func TestOpenBIN_InitLogsDatedCopy(t *testing.T) {
 			t.Fatalf("missing source_path: %s", out)
 		}
 	}
+	if !strings.Contains(out, `level=INFO msg="BIN copied"`) || !strings.Contains(out, "duration_ms=") {
+		t.Fatalf("missing info line with the copy duration: %s", out)
+	}
 	if !strings.Contains(out, "path=") || !strings.Contains(out, "bin_paid_") {
 		t.Fatalf("missing temp path: %s", out)
 	}

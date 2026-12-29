@@ -339,6 +339,7 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 			DefaultFileName: src.DefaultFileName,
 			AllowMissing:    catalogAllowsMissing(src),
 			MinAge:          dbwrappers.DefaultBINMinAge,
+			OpenInPlace:     entry.LocalCopy != nil && !*entry.LocalCopy,
 			OwnerPlugin:     ownerName,
 			OwnerLevel:      cfg.LogLevel,
 			OwnerFormat:     cfg.LogFormat,

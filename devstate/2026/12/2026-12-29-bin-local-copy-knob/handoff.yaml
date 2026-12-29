@@ -1,0 +1,16 @@
+issueKey: 2026-12-29-bin-local-copy-knob
+jobName: 2026-12-29-bin-local-copy-knob
+issueHost: local
+issueRef: none
+prHost: github
+ciHost: github
+repoSlug: traefik-geoblock
+destBranch: master
+qualify: qualified
+src: 8b8400e98ff358b4
+localTests: passed
+requirement: requirement.md
+comments: none
+explore: explore.md
+change: bin-local-copy-knob
+pr: { id: 117, url: https://github.com/david-garcia-garcia/traefik-geoblock/pull/117 }
