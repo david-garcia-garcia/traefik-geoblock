@@ -23,7 +23,7 @@ The shared lifecycle already opened a file in place as the fallback when the sta
 In progress. 0 items remain.
 
 Priority: P2 — operators with a very large BIN wait at startup, and the workaround loses automatic updates
-Reviewed head: 473d22d
+Reviewed head: 8e529f6
 Owner decision: None.
 
 ## Review scores
@@ -82,7 +82,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | 0 added / 1 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 473d22d0de8e1d99e4cff30674077372aa48ec3f | Card must match the branch you measured |
+| Reviewed head | 8e529f64346a543c8f78ab7f560eae476e054300 | Card must match the branch you measured |
 
 ### Stored data model
 None.
