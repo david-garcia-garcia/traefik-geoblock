@@ -36,6 +36,8 @@ _Avoid_: a rule per `databaseType`; the operator orders rows with `priority`
 
 - Order, skipping, and the failure rule live in `dbprovider.Combined`. Set `Priority` and `FillKeys` on `Named`; do not add them to a source, and do not branch on the source type.
 - A source error is dropped when another source answers, even without a country. Only when every called source fails does `banIfError` apply.
+- `Provider.Lookup` takes the client request context. File sources ignore it. A canceled context ends ServeHTTP with 499 and never calls next: fail-open there would let a client skip the country rules by disconnecting.
+- `http.maxIPsPerRequest` is checked before enrich (`tooManyIPs`) and denies on its own. **Do not** turn it into a lookup failure: `banIfError: false` would let the client in.
 - `Plugin.Lookup` can leave fields empty that no header uses, because the row that has them was not called.
 - An http row that maps no key written to a header is not opened, and that is logged as a warning.
 

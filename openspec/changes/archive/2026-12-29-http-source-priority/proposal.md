@@ -7,6 +7,8 @@ Every catalog source is a local database file, so an operator whose geo data sit
 - `databaseType: http`: a GET to the row `url` (with `{ip}`) per lookup, `headers` sent, `fields` mapping JSON paths (or `$body`) to Record keys, `http.timeout` (default 750ms).
 - `priority` on any row: higher first, ties by key. Omitted is 0 for every type.
 - A row is called only while a key it can supply, and that the middleware uses, is still empty.
+- A request with more client IPs than `http.maxIPsPerRequest` (10) is denied without a lookup.
+- A client that disconnects cancels the lookup, and the backend is not called.
 - An http failure is skipped when another source answers, like any other source failure. When none answers, `banIfError` applies.
 
 Out: caching, coalescing, circuit breaking (debt notes), vendor presets for http rows, priority per field, merging values into reserved rows.

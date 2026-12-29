@@ -1,6 +1,7 @@
 package dbwrappers
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -142,7 +143,7 @@ func TestIPinfo_CloseDoesNotBreakSharedWrapper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("OpenMMDB b: %v", err)
 	}
-	if err := dbprovider.Bind(func(ip string) (dbprovider.Record, error) {
+	if err := dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 		return first.LookupRecord(ip, mustFields(t, PresetIPinfoLite))
 	}).Close(); err != nil {
 		t.Fatalf("Close: %v", err)

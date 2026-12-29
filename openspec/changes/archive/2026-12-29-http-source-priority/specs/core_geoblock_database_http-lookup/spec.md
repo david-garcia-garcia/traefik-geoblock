@@ -51,3 +51,19 @@ A transport error, a timeout, a status other than 200, a body over 64 KiB, a bod
 #### Scenario: Token stays out of the error
 - **WHEN** the row `url` has a token in its query and the service is unreachable
 - **THEN** the error text does not contain the token
+
+### Requirement: Client IPs per request are limited
+`http.maxIPsPerRequest` SHALL default to 10; a negative value, or the setting on a `bin` or `mmdb` row, SHALL fail plugin creation. With several open `http` rows the lowest value SHALL apply. When a request has more client IPs to evaluate, no source SHALL be called. `enrichandblock` SHALL deny that request with reason `too_many_ips` whatever `banIfError` and `defaultAllow` say, unless a block skip rule matches. `enrich` SHALL write `null` on every enrich header. `CheckFirst` and `RightmostUntrusted` evaluate one IP and SHALL NOT be limited. Without an open `http` row there SHALL be no limit.
+
+#### Scenario: Too many addresses with fail-open settings
+- **WHEN** `ipHeaderStrategy` is `CheckAll`, `banIfError` is `false`, and `X-Forwarded-For` lists 11 public IPs
+- **THEN** the request is denied
+- **AND** the service receives no request
+
+### Requirement: Client disconnect ends the lookup
+When the client request is canceled during a lookup, the call to the service SHALL end, the next handler SHALL NOT be called, and the response status SHALL be 499. The cancellation SHALL NOT be logged as a service failure.
+
+#### Scenario: Client leaves while the service is slow
+- **WHEN** the client disconnects before the service answers and `banIfError` is `false`
+- **THEN** the call to the service is canceled
+- **AND** the backend receives nothing

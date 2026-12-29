@@ -1,6 +1,7 @@
 package dbprovider
 
 import (
+	"context"
 	"fmt"
 	"strings"
 )
@@ -154,28 +155,28 @@ func KnownMetaKey(key string) bool {
 	}
 }
 
-// Provider looks up geo metadata for an IP. Close does not close shared wrappers.
+// Provider looks up geo metadata for an IP. ctx ends a lookup that waits on the network. Close does not close shared wrappers.
 type Provider interface {
-	Lookup(ip string) (Record, error)
+	Lookup(ctx context.Context, ip string) (Record, error)
 	Close() error
 }
 
 // boundLookup is a Lookup function used as a Provider.
 type boundLookup struct {
-	lookup func(ip string) (Record, error)
+	lookup func(ctx context.Context, ip string) (Record, error)
 }
 
 // Bind returns a Provider that calls lookup. Close is a no-op.
-func Bind(lookup func(ip string) (Record, error)) Provider {
+func Bind(lookup func(ctx context.Context, ip string) (Record, error)) Provider {
 	return boundLookup{lookup: lookup}
 }
 
 // Lookup calls the bound function.
-func (b boundLookup) Lookup(ip string) (Record, error) {
+func (b boundLookup) Lookup(ctx context.Context, ip string) (Record, error) {
 	if b.lookup == nil {
 		return Record{}, fmt.Errorf("no lookup")
 	}
-	return b.lookup(ip)
+	return b.lookup(ctx, ip)
 }
 
 // Close does not close a shared format wrapper.

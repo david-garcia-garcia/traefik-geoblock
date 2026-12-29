@@ -152,6 +152,11 @@ func TestPrepare_HTTPRow(t *testing.T) {
 		{"url without ip", func(row *DatabaseSource) { row.URL = "https://geo.example/" }, "{ip}"},
 		{"timeout is not a duration", func(row *DatabaseSource) { row.HTTP.Timeout = "750" }, "http.timeout"},
 		{"timeout is zero", func(row *DatabaseSource) { row.HTTP.Timeout = "0s" }, "http.timeout"},
+		{"negative limit", func(row *DatabaseSource) { row.HTTP.MaxIPsPerRequest = -1 }, "http.maxIPsPerRequest"},
+		{"limit on a file row", func(row *DatabaseSource) {
+			*row = seedCatalog(dbFilePath)["seed"]
+			row.HTTP.MaxIPsPerRequest = 5
+		}, "http.maxIPsPerRequest"},
 		{"archive", func(row *DatabaseSource) { row.Archive = "zip" }, "archive"},
 		{"path", func(row *DatabaseSource) { row.Path = "/data/x" }, "path"},
 		{"defaultFile", func(row *DatabaseSource) { row.DefaultFile = "x.mmdb" }, "defaultFile"},

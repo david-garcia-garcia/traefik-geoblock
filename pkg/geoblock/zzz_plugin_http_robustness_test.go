@@ -1,6 +1,7 @@
 package geoblock
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -140,6 +141,7 @@ func TestHTTPSource_AddressFormsFromProxies(t *testing.T) {
 	}{
 		{"8.8.8.8:23200", http.StatusTeapot, "8.8.8.8"},
 		{"[2001:4860:4860::8888]:23200", http.StatusTeapot, "2001:4860:4860::8888"},
+		{"[2001:4860:4860::8888]", http.StatusTeapot, "2001:4860:4860::8888"},
 		{"::ffff:8.8.8.8", http.StatusTeapot, "8.8.8.8"},
 		{" 8.8.8.8 , 1.1.1.1 ", http.StatusTeapot, "8.8.8.8 1.1.1.1"},
 		{"8.8.8.8,,", http.StatusTeapot, "8.8.8.8"},
@@ -207,5 +209,125 @@ func TestHTTPSource_UntrustedCertificateIsAFailure(t *testing.T) {
 	_, err = plugin.Lookup("8.8.8.8")
 	if err == nil || strings.Contains(err.Error(), "secret") {
 		t.Errorf("got %v", err)
+	}
+}
+
+// ipList is n different public IPs as an X-Forwarded-For value.
+func ipList(n int) string {
+	ips := make([]string, n)
+	for i := range ips {
+		ips[i] = fmt.Sprintf("8.8.8.%d", i+1)
+	}
+	return strings.Join(ips, ", ")
+}
+
+// Listing many IPs must not turn one request into many lookups, nor get the client in.
+func TestHTTPSource_LimitsIPsPerRequest(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		limit      int
+		strategy   string
+		ips        int
+		wantStatus int
+		wantCalls  int32
+	}{
+		{"at the default limit", 0, IPHeaderStrategyCheckAll, 10, http.StatusTeapot, 10},
+		{"over the default limit", 0, IPHeaderStrategyCheckAll, 11, http.StatusForbidden, 0},
+		{"over a configured limit", 2, IPHeaderStrategyCheckAll, 3, http.StatusForbidden, 0},
+		{"raised limit", 20, IPHeaderStrategyCheckAll, 11, http.StatusTeapot, 11},
+		{"first public IP", 2, IPHeaderStrategyCheckFirstNonePrivate, 3, http.StatusForbidden, 0},
+		{"one evaluated IP has no limit", 2, IPHeaderStrategyCheckFirst, 50, http.StatusTeapot, 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rowURL, calls := newGeoService(t, http.StatusOK, "CH")
+			row := textRow(rowURL)
+			row.HTTP.MaxIPsPerRequest = tt.limit
+			cfg := swissOnlyConfig(map[string]DatabaseSource{"api": row})
+			cfg.IPHeaderStrategy = tt.strategy
+			// Fail-open settings: the limit still denies.
+			cfg.BanIfError = false
+			cfg.DefaultAllow = true
+			handler, err := newRoute(holdCtx(t), &noopHandler{}, cfg, pluginName)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := serveForwarded(handler, ipList(tt.ips)); got != tt.wantStatus {
+				t.Errorf("status: got %d want %d", got, tt.wantStatus)
+			}
+			if got := atomic.LoadInt32(calls); got != tt.wantCalls {
+				t.Errorf("service calls: got %d want %d", got, tt.wantCalls)
+			}
+		})
+	}
+}
+
+// A shared enrich middleware does not deny, so it must hand a null country to the block one.
+func TestHTTPSource_LimitInEnrichModeWritesNull(t *testing.T) {
+	rowURL, _ := newGeoService(t, http.StatusOK, "CH")
+	cfg := swissOnlyConfig(map[string]DatabaseSource{"api": textRow(rowURL)})
+	cfg.Mode = ModeEnrich
+	handler, err := newRoute(holdCtx(t), &noopHandler{}, cfg, pluginName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("X-Forwarded-For", ipList(11))
+	req.Header.Set("X-Country", "CH")
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	if got := req.Header.Get("X-Country"); got != EnrichNullAlias {
+		t.Errorf("country: got %q want %q", got, EnrichNullAlias)
+	}
+}
+
+// Local databases cost nothing per IP, so they have no limit.
+func TestLocalSource_HasNoIPLimit(t *testing.T) {
+	cfg := swissOnlyConfig(nil)
+	cfg.DatabaseSources = seedCatalog(dbFilePath)
+	cfg.AllowedCountries = []string{"US"}
+	handler, err := newRoute(holdCtx(t), &noopHandler{}, cfg, pluginName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := serveForwarded(handler, ipList(50)); got != http.StatusTeapot {
+		t.Errorf("status: got %d want %d", got, http.StatusTeapot)
+	}
+}
+
+// When the client leaves, the call ends at once and the backend is not reached, even fail-open.
+func TestHTTPSource_ClientLeavesDuringLookup(t *testing.T) {
+	asked := make(chan struct{})
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		close(asked)
+		<-release
+	}))
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { close(release) })
+	row := textRow(srv.URL + "/{ip}")
+	row.HTTP.Timeout = "30s"
+	cfg := swissOnlyConfig(map[string]DatabaseSource{"api": row})
+	cfg.BanIfError = false
+	cfg.DefaultAllow = true
+	backendCalled := false
+	backend := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { backendCalled = true })
+	handler, err := newRoute(holdCtx(t), backend, cfg, pluginName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		<-asked
+		cancel()
+	}()
+	req := httptest.NewRequest(http.MethodGet, "/", nil).WithContext(ctx)
+	req.Header.Set("X-Forwarded-For", "8.8.8.8, 1.1.1.1")
+	rr := httptest.NewRecorder()
+	start := time.Now()
+	handler.ServeHTTP(rr, req)
+	if elapsed := time.Since(start); elapsed > 10*time.Second {
+		t.Errorf("the lookup went on for %v after the client left", elapsed)
+	}
+	if backendCalled || rr.Code != statusClientClosedRequest {
+		t.Errorf("backend called %v, status %d", backendCalled, rr.Code)
 	}
 }

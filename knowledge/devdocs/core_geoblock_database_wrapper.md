@@ -43,7 +43,7 @@ _Avoid_: wrapper; sending an http row through `pkg/dbsource`
 - `Provider.Close` must not close the shared wrapper.
 - Tests call `dbwrappers.Reset`. Short-grace plugin tests call `ResetWith`.
 
-- For an http row, call `ValidateHTTP` in Prepare, then `NewHTTPSource` and `LookupRecord(ip, fields)`. A path is a dotted JSON path (a numeric part indexes an array) or `$body` for the whole text. Field `type` is ignored.
+- For an http row, call `ValidateHTTP` in Prepare, then `NewHTTPSource` and `LookupRecord(ctx, ip, fields)`. A path is a dotted JSON path (a numeric part indexes an array) or `$body` for the whole text. Field `type` is ignored.
 
 ## Gotchas
 

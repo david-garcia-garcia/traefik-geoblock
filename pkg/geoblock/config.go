@@ -122,6 +122,8 @@ type Config struct {
 type HTTPLookup struct {
 	// Timeout bounds one lookup request, as a Go duration (750ms, 2s). Empty is dbwrappers.DefaultHTTPTimeout.
 	Timeout string `json:"timeout,omitempty" mapstructure:"timeout"`
+	// MaxIPsPerRequest denies a request with more client IPs to evaluate. 0 is dbwrappers.DefaultHTTPMaxIPs.
+	MaxIPsPerRequest int `json:"maxIPsPerRequest,omitempty" mapstructure:"maxIPsPerRequest"`
 }
 
 // DatabaseSource is one catalog row: file or service location, format, column map, order, and enabled.
@@ -429,8 +431,8 @@ func validateDatabaseSources(cfg *Config) error {
 			// The rest is checked below, once the row is enabled.
 			continue
 		}
-		if entry.HTTP.Timeout != "" {
-			return fmt.Errorf("databaseSources.%s: http.timeout is only valid with databaseType %s", name, dbwrappers.TypeHTTP)
+		if entry.HTTP != (HTTPLookup{}) {
+			return fmt.Errorf("databaseSources.%s: http.timeout and http.maxIPsPerRequest are only valid with databaseType %s", name, dbwrappers.TypeHTTP)
 		}
 		c := dbsource.Config{
 			Key:          name,
@@ -475,11 +477,22 @@ func validateDatabaseSources(cfg *Config) error {
 
 // validateHTTPSource checks the URL, timeout, and paths of an enabled http row.
 func validateHTTPSource(entry DatabaseSource, fields dbwrappers.FieldMap) error {
+	if entry.HTTP.MaxIPsPerRequest < 0 {
+		return fmt.Errorf("http.maxIPsPerRequest must be a positive number")
+	}
 	httpCfg, err := httpSourceConfig("", entry)
 	if err != nil {
 		return err
 	}
 	return dbwrappers.ValidateHTTP(httpCfg, fields)
+}
+
+// httpMaxIPs is the client IPs one request may have before an http row denies it.
+func httpMaxIPs(entry DatabaseSource) int {
+	if entry.HTTP.MaxIPsPerRequest == 0 {
+		return dbwrappers.DefaultHTTPMaxIPs
+	}
+	return entry.HTTP.MaxIPsPerRequest
 }
 
 // httpSourceConfig builds the HTTP source settings of one catalog row.

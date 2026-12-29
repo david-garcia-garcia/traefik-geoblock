@@ -3,6 +3,7 @@ package dbwrappers
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -77,7 +78,7 @@ func TestBIN_CloseDoesNotBreakSharedWrapper(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second OpenBIN: %v", err)
 	}
-	if err := dbprovider.Bind(func(ip string) (dbprovider.Record, error) {
+	if err := dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 		return first.LookupRecord(ip, mustFields(t, PresetIP2Location))
 	}).Close(); err != nil {
 		t.Fatalf("Close: %v", err)
@@ -163,14 +164,14 @@ func TestBIN_UnknownCountryIsEmptySoCombinedCanFill(t *testing.T) {
 	}
 
 	merged := dbprovider.NewCombined([]dbprovider.Named{
-		{Key: "a_bin", Provider: dbprovider.Bind(func(ip string) (dbprovider.Record, error) {
+		{Key: "a_bin", Provider: dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 			return bin.LookupRecord(ip, mustFields(t, PresetIP2Location))
 		})},
-		{Key: "b_later", Provider: dbprovider.Bind(func(string) (dbprovider.Record, error) {
+		{Key: "b_later", Provider: dbprovider.Bind(func(context.Context, string) (dbprovider.Record, error) {
 			return dbprovider.Record{Country: "GB"}, nil
 		})},
 	})
-	got, err := merged.Lookup("203.0.113.7")
+	got, err := merged.Lookup(context.Background(), "203.0.113.7")
 	if err != nil {
 		t.Fatalf("Combined: %v", err)
 	}
@@ -227,14 +228,14 @@ func TestBIN_LookupWithASNFile(t *testing.T) {
 		t.Fatalf("asn OpenBIN: %v", err)
 	}
 	merged := dbprovider.NewCombined([]dbprovider.Named{
-		{Key: "geo", Provider: dbprovider.Bind(func(ip string) (dbprovider.Record, error) {
+		{Key: "geo", Provider: dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 			return geo.LookupRecord(ip, mustFields(t, PresetIP2Location))
 		})},
-		{Key: "asn", Provider: dbprovider.Bind(func(ip string) (dbprovider.Record, error) {
+		{Key: "asn", Provider: dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 			return asn.LookupRecord(ip, mustFields(t, PresetIP2LocationASN))
 		})},
 	})
-	rec, err := merged.Lookup("8.8.8.8")
+	rec, err := merged.Lookup(context.Background(), "8.8.8.8")
 	if err != nil {
 		t.Fatalf("Lookup: %v", err)
 	}

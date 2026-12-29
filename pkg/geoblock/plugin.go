@@ -2,6 +2,7 @@ package geoblock
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net"
@@ -44,12 +45,17 @@ const (
 	PhaseExcludedRegex    = "excluded_regex"
 	PhaseNotIncludedRegex = "not_included_regex"
 	PhaseBypassHeader     = "bypass_header"
+	PhaseTooManyIPs       = "too_many_ips"
 )
+
+// statusClientClosedRequest is the non-standard status nginx and Traefik log when the client left.
+const statusClientClosedRequest = 499
 
 // Plugin is the shared policy for one middleware name and config, including catalog lookup.
 type Plugin struct {
 	name                  string
 	db                    dbprovider.Provider
+	maxLookupIPs          int // Lowest http.maxIPsPerRequest of the open rows; 0 without http rows
 	lifeCancel            context.CancelFunc
 	closeOnce             *sync.Once
 	mode                  string
@@ -246,17 +252,19 @@ func (p *Plugin) bindDatabase(life context.Context, cfg *Config) error {
 	if !ModeLooksUp(p.mode) {
 		return nil
 	}
-	db, err := openCatalogSources(life, cfg, p.name, p.requestHeaderEnrich, p.logger)
+	db, maxLookupIPs, err := openCatalogSources(life, cfg, p.name, p.requestHeaderEnrich, p.logger)
 	if err != nil {
 		return fmt.Errorf("%s: failed to open catalog sources: %w", p.name, err)
 	}
 	p.db = db
+	p.maxLookupIPs = maxLookupIPs
 	return nil
 }
 
 // openCatalogSources opens each enabled row and returns a Combined Lookup. enrich says which
 // Record keys this middleware uses, so a row is asked only while one of those is empty.
-func openCatalogSources(ctx context.Context, cfg *Config, ownerName string, enrich map[string]string, logger *slog.Logger) (dbprovider.Provider, error) {
+// maxIPs is the lowest http.maxIPsPerRequest, or 0 when no http row is open.
+func openCatalogSources(ctx context.Context, cfg *Config, ownerName string, enrich map[string]string, logger *slog.Logger) (db dbprovider.Provider, maxIPs int, err error) {
 	var sources []dbprovider.Named
 	for _, key := range enabledSourceKeys(cfg) {
 		entry := cfg.DatabaseSources[key]
@@ -269,20 +277,23 @@ func openCatalogSources(ctx context.Context, cfg *Config, ownerName string, enri
 			switch cfg.IPHeaderStrategy {
 			case IPHeaderStrategyCheckAll, IPHeaderStrategyCheckFirstNonePrivate:
 				logger.Warn("http source with this ipHeaderStrategy may send one request per client IP listed in ipHeaders; prefer RightmostUntrusted",
-					"key", key, "ipHeaderStrategy", cfg.IPHeaderStrategy)
+					"key", key, "ipHeaderStrategy", cfg.IPHeaderStrategy, "maxIPsPerRequest", httpMaxIPs(entry))
+			}
+			if rowMax := httpMaxIPs(entry); maxIPs == 0 || rowMax < maxIPs {
+				maxIPs = rowMax
 			}
 		}
 		lookup, err := openCatalogRow(ctx, cfg, key, ownerName, logger)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		source.Provider = lookup
 		sources = append(sources, source)
 	}
 	if len(sources) == 0 {
-		return nil, fmt.Errorf("no usable databaseSources")
+		return nil, 0, fmt.Errorf("no usable databaseSources")
 	}
-	return dbprovider.NewCombined(sources), nil
+	return dbprovider.NewCombined(sources), maxIPs, nil
 }
 
 // usedRecordKeys is the Record keys fields maps that enrich also writes to a header.
@@ -311,8 +322,8 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 		}
 		source := dbwrappers.NewHTTPSource(httpCfg, logger)
 		fields := entry.bound
-		return dbprovider.Bind(func(ip string) (dbprovider.Record, error) {
-			return source.LookupRecord(ip, fields)
+		return dbprovider.Bind(func(ctx context.Context, ip string) (dbprovider.Record, error) {
+			return source.LookupRecord(ctx, ip, fields)
 		}), nil
 	case dbsource.TypeBIN:
 		src := catalogSource(cfg, key, dbsource.TypeBIN)
@@ -330,7 +341,7 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 			return nil, err
 		}
 		fields := entry.bound
-		return dbprovider.Bind(func(ip string) (dbprovider.Record, error) {
+		return dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 			return bin.LookupRecord(ip, fields)
 		}), nil
 	case dbsource.TypeMMDB:
@@ -346,7 +357,7 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 			return nil, err
 		}
 		fields := entry.bound
-		return dbprovider.Bind(func(ip string) (dbprovider.Record, error) {
+		return dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 			return mmdb.LookupRecord(ip, fields)
 		}), nil
 	default:
@@ -379,8 +390,18 @@ func (p Plugin) ServeHTTP(rw http.ResponseWriter, req *http.Request, next http.H
 
 	// 1. Enrich: look up and write countryHeader / requestHeaderEnrich. Does not ban.
 	lookupFailed := false
-	if ModeLooksUp(p.mode) {
+	tooManyIPs := p.tooManyIPs(remoteIPs)
+	switch {
+	case tooManyIPs:
+		p.refuseLookup(req, remoteIPs)
+	case ModeLooksUp(p.mode):
 		lookupFailed = p.enrich(req, remoteIPs, ipChain)
+	}
+	if lookupFailed && errors.Is(req.Context().Err(), context.Canceled) {
+		// The client left during the lookup, so its country is unknown and nobody reads the
+		// answer. Calling next would let a client skip the country rules by disconnecting.
+		rw.WriteHeader(statusClientClosedRequest)
+		return
 	}
 
 	// 2. Block: CIDR, private, country from countryHeader.
@@ -394,6 +415,12 @@ func (p Plugin) ServeHTTP(rw http.ResponseWriter, req *http.Request, next http.H
 		next.ServeHTTP(rw, req)
 		return
 	}
+	if tooManyIPs {
+		// Not a lookup failure: banIfError false must not let a client in for listing more IPs.
+		p.setDecisionLogHeader(req, LogStatusBlock, PhaseTooManyIPs)
+		p.serveBanHtml(rw, firstIP(remoteIPs), "Unknown", req.Method)
+		return
+	}
 	if lookupFailed && p.banIfError {
 		p.setDecisionLogHeader(req, LogStatusBlock, "error")
 		p.serveBanHtml(rw, firstIP(remoteIPs), "Unknown", req.Method)
@@ -403,6 +430,22 @@ func (p Plugin) ServeHTTP(rw http.ResponseWriter, req *http.Request, next http.H
 		return
 	}
 	next.ServeHTTP(rw, req)
+}
+
+// tooManyIPs reports whether evaluating this request could send more lookups than an http row accepts.
+func (p Plugin) tooManyIPs(remoteIPs []string) bool {
+	// CheckFirst evaluates one hop however many are listed.
+	return p.maxLookupIPs > 0 && len(remoteIPs) > p.maxLookupIPs && p.ipHeaderStrategy != IPHeaderStrategyCheckFirst
+}
+
+// refuseLookup writes null on every enrich header. A null country makes a later block middleware
+// treat the request as a lookup failure instead of a private or unknown address.
+func (p Plugin) refuseLookup(req *http.Request, remoteIPs []string) {
+	for header := range p.requestHeaderEnrich {
+		req.Header.Set(header, EnrichNullAlias)
+	}
+	p.logger.Warn("request lists too many client IPs; not looked up",
+		"count", len(remoteIPs), "maxIPsPerRequest", p.maxLookupIPs, "remote_addr", req.RemoteAddr)
 }
 
 // clientHops is the evaluated hop list and the chain string ServeHTTP passes to enrich / block / logs.
@@ -473,7 +516,10 @@ func (p Plugin) enrich(req *http.Request, remoteIPs []string, ipChain string) (l
 		if p.skipIP(i, ip, remoteIPs, &foundPublicIP) {
 			continue
 		}
-		rec, err := p.recordForLookup(ip)
+		rec, err := p.recordForLookup(req.Context(), ip)
+		if err != nil && errors.Is(req.Context().Err(), context.Canceled) {
+			return true
+		}
 		if !publicCountryWritten {
 			p.writePublicLookupHeaders(req, rec, &publicCountryWritten)
 		}
@@ -580,7 +626,7 @@ func (p Plugin) logLookupError(req *http.Request, ip, ipChain string, remoteIPs 
 // CheckAllowed is private + CIDR + country from a lookup when catalog sources are bound.
 // Request country rules use decide with countryHeader instead.
 func (p Plugin) CheckAllowed(ip string) (allow bool, phase string, err error) {
-	rec, err := p.recordForLookup(ip)
+	rec, err := p.recordForLookup(context.Background(), ip)
 	if err != nil {
 		return false, "", err
 	}
@@ -589,7 +635,7 @@ func (p Plugin) CheckAllowed(ip string) (allow bool, phase string, err error) {
 
 // recordForLookup is PRIVATE for private/loopback IPs, else catalog Lookup.
 // Errors carry no country: enrich writes this record before it checks err, and ip is client-set.
-func (p Plugin) recordForLookup(ip string) (dbprovider.Record, error) {
+func (p Plugin) recordForLookup(ctx context.Context, ip string) (dbprovider.Record, error) {
 	ipAddr := net.ParseIP(ip)
 	if ipAddr == nil {
 		return dbprovider.Record{}, fmt.Errorf("unable to parse IP address from [%s]", ip)
@@ -597,7 +643,7 @@ func (p Plugin) recordForLookup(ip string) (dbprovider.Record, error) {
 	if ipAddr.IsPrivate() || ipAddr.IsLoopback() {
 		return dbprovider.Record{Country: PrivateIpCountryAlias}, nil
 	}
-	rec, err := p.Lookup(ip)
+	rec, err := p.lookup(ctx, ip)
 	if err != nil {
 		return dbprovider.Record{}, fmt.Errorf("lookup of %s failed: %w", ip, err)
 	}
@@ -664,10 +710,15 @@ func countryForBan(ip, country string) string {
 
 // Lookup returns geo metadata for ip. Block mode has no catalog.
 func (p Plugin) Lookup(ip string) (dbprovider.Record, error) {
+	return p.lookup(context.Background(), ip)
+}
+
+// lookup is Lookup for a client request: it ends when ctx does.
+func (p Plugin) lookup(ctx context.Context, ip string) (dbprovider.Record, error) {
 	if p.db == nil {
 		return dbprovider.Record{}, fmt.Errorf("catalog is not bound")
 	}
-	return p.db.Lookup(ip)
+	return p.db.Lookup(ctx, ip)
 }
 
 // writeDefaultEnrichHeaders puts a value on every requestHeaderEnrich mapping.

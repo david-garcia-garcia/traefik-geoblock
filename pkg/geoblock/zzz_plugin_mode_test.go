@@ -1,6 +1,7 @@
 package geoblock
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -654,11 +655,11 @@ func TestMode_UnparseableHopDoesNotBecomeCountry(t *testing.T) {
 // TestMode_LookupErrorCarriesNoCountry pins the second error path: a parseable
 // address whose lookup fails must not put the address itself on countryHeader.
 func TestMode_LookupErrorCarriesNoCountry(t *testing.T) {
-	p := Plugin{db: dbprovider.Bind(func(ip string) (dbprovider.Record, error) {
+	p := Plugin{db: dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 		return dbprovider.Record{}, fmt.Errorf("source unavailable")
 	})}
 
-	rec, err := p.recordForLookup("8.8.8.8")
+	rec, err := p.recordForLookup(context.Background(), "8.8.8.8")
 	if err == nil {
 		t.Fatal("expected a lookup error")
 	}

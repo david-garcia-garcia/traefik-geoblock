@@ -152,7 +152,7 @@ func privateOrLoopback(ip string) bool {
 	return ipAddr != nil && (ipAddr.IsPrivate() || ipAddr.IsLoopback())
 }
 
-// cleanIPAddress trims a hop and strips host:port when present.
+// cleanIPAddress trims a hop and strips a port and IPv6 brackets when present.
 func cleanIPAddress(ip string) string {
 	ip = strings.TrimSpace(ip)
 	if ip == "" {
@@ -165,6 +165,10 @@ func cleanIPAddress(ip string) string {
 	host, _, err := net.SplitHostPort(ip)
 	if err == nil {
 		return host
+	}
+	// "[2001:db8::1]" has no port, which SplitHostPort reports as an error.
+	if ip[0] == '[' && ip[len(ip)-1] == ']' {
+		return ip[1 : len(ip)-1]
 	}
 	return ip
 }

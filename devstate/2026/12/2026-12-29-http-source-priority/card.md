@@ -28,7 +28,7 @@ A `/httpsource` route runs an http row with a higher priority inside Traefik, in
 **End users.** None.
 
 ## Merge readiness
-Ready for review. 4 items remain.
+Ready for review. 3 items remain.
 
 Priority: P3 — missing capability with a workaround (a local database); no current operator or user harm
 Reviewed head: bd15ad4
@@ -73,7 +73,6 @@ None.
 - [ ] [Cache HTTP lookups in memory (LRU)](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-29-http-source-priority/knowledge/debt/2026-12-29-http-source-lru-cache.md) — without a cache an http row sends one request per client request.
 - [ ] [Second-level Redis cache for HTTP lookups](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-29-http-source-priority/knowledge/debt/2026-12-29-http-source-redis-cache.md) — a memory cache is not shared between Traefik replicas and is lost on restart.
 - [ ] [Coalesce simultaneous HTTP lookups of one IP](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-29-http-source-priority/knowledge/debt/2026-12-29-http-source-coalesce-lookups.md) — simultaneous requests from one new IP each send their own lookup.
-- [ ] [Limit HTTP lookups per client request](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-29-http-source-priority/knowledge/debt/2026-12-29-http-source-hop-fanout.md) — with `CheckAll` a client can turn one request into one service call per IP it lists.
 
 
 ## How this fits together

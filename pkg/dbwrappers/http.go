@@ -1,6 +1,7 @@
 package dbwrappers
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +19,8 @@ import (
 )
 
 const (
+	// DefaultHTTPMaxIPs is the client IPs one request may list when http.maxIPsPerRequest is omitted.
+	DefaultHTTPMaxIPs = 10
 	// TypeHTTP is the databaseType of a row that asks an HTTP service instead of a file.
 	TypeHTTP = "http"
 	// DefaultHTTPTimeout bounds one lookup when the row sets no http.timeout.
@@ -96,8 +99,9 @@ func NewHTTPSource(cfg HTTPConfig, logger *slog.Logger) *HTTPSource {
 }
 
 // LookupRecord asks the service about ip and fills the mapped keys. A failure is logged here,
-// because the merge drops it when another source answers.
-func (s *HTTPSource) LookupRecord(ip string, fields FieldMap) (dbprovider.Record, error) {
+// because the merge drops it when another source answers. ctx is the client request: when the
+// client leaves, the call ends.
+func (s *HTTPSource) LookupRecord(ctx context.Context, ip string, fields FieldMap) (dbprovider.Record, error) {
 	ipAddr := net.ParseIP(ip)
 	if ipAddr == nil {
 		return dbprovider.Record{}, fmt.Errorf("unable to parse IP address")
@@ -106,9 +110,14 @@ func (s *HTTPSource) LookupRecord(ip string, fields FieldMap) (dbprovider.Record
 	if !ipAddr.IsGlobalUnicast() || ipAddr.IsPrivate() || isCarrierNAT(ipAddr) {
 		return dbprovider.Record{}, nil
 	}
-	rec, err := s.lookup(ipAddr, fields)
+	rec, err := s.lookup(ctx, ipAddr, fields)
 	if err != nil {
-		s.logger.Warn("http source lookup failed", "key", s.cfg.Key, "ip", ipAddr.String(), "error", err)
+		level := slog.LevelWarn
+		if errors.Is(err, context.Canceled) {
+			// The client left; the service did not fail.
+			level = slog.LevelDebug
+		}
+		s.logger.Log(ctx, level, "http source lookup failed", "key", s.cfg.Key, "ip", ipAddr.String(), "error", err)
 		return dbprovider.Record{}, fmt.Errorf("http source %s: %w", s.cfg.Key, err)
 	}
 	return rec, nil
@@ -121,8 +130,8 @@ func isCarrierNAT(ipAddr net.IP) bool {
 }
 
 // lookup sends the request and maps the response.
-func (s *HTTPSource) lookup(ipAddr net.IP, fields FieldMap) (dbprovider.Record, error) {
-	body, err := s.get(ipAddr)
+func (s *HTTPSource) lookup(ctx context.Context, ipAddr net.IP, fields FieldMap) (dbprovider.Record, error) {
+	body, err := s.get(ctx, ipAddr)
 	if err != nil {
 		return dbprovider.Record{}, err
 	}
@@ -140,9 +149,9 @@ func (s *HTTPSource) lookup(ipAddr net.IP, fields FieldMap) (dbprovider.Record, 
 }
 
 // get returns the body of a 200 response. Errors omit the URL: it may hold a token.
-func (s *HTTPSource) get(ipAddr net.IP) ([]byte, error) {
+func (s *HTTPSource) get(ctx context.Context, ipAddr net.IP) ([]byte, error) {
 	target := strings.ReplaceAll(s.cfg.URL, httpIPPlaceholder, ipAddr.String())
-	req, err := http.NewRequest(http.MethodGet, target, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return nil, fmt.Errorf("request could not be built")
 	}

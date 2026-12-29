@@ -390,7 +390,7 @@ services:
       - "traefik.http.routers.router-httpsource.middlewares=geoblock-httpsource@docker"
       - "traefik.http.services.service-httpsource.loadbalancer.server.port=80"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.mode=enrich"
-      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.ipHeaderStrategy=CheckFirst"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.ipHeaderStrategy=CheckAll"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.countryHeader=X-Ipcountry"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.requestHeaderEnrich.X-Geo-City=city"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.default_ip2location.enabled=false"
@@ -401,6 +401,7 @@ services:
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.url=http://seed-http/geo/{ip}.json"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.priority=10"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.http.timeout=2s"
+      - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.http.maxIPsPerRequest=3"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.fields.country=country"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.fields.city=city"
 

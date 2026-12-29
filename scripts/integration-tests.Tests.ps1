@@ -644,6 +644,11 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
             $response | Should -Match "X-Ipcountry:\s*DE"
             $response | Should -Match "X-Geo-City:\s*null"
         }
+
+        It "Should not look up a request that lists more IPs than http.maxIPsPerRequest" {
+            $response = (curl -s -H "X-Real-IP: 8.8.8.8,8.8.4.4,1.1.1.1,1.0.0.1" "$script:BaseUrl/httpsource") -join "`n"
+            $response | Should -Match "X-Ipcountry:\s*null"
+        }
     }
 
     Context "MaxMind dummy Country provider" {

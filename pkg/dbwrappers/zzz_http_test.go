@@ -2,6 +2,7 @@ package dbwrappers
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"net"
 	"net/http"
@@ -60,7 +61,7 @@ func TestHTTPSource_MapsResponse(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := newTestHTTPSource(t, respondWith(http.StatusOK, tt.body)).LookupRecord("8.8.8.8", tt.fields)
+			got, err := newTestHTTPSource(t, respondWith(http.StatusOK, tt.body)).LookupRecord(context.Background(), "8.8.8.8", tt.fields)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -88,7 +89,7 @@ func TestHTTPSource_FailedResponses(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := newTestHTTPSource(t, respondWith(tt.status, tt.body)).LookupRecord("8.8.8.8", tt.fields)
+			got, err := newTestHTTPSource(t, respondWith(tt.status, tt.body)).LookupRecord(context.Background(), "8.8.8.8", tt.fields)
 			if err == nil {
 				t.Fatalf("expected an error, got %+v", got)
 			}
@@ -106,7 +107,7 @@ func TestHTTPSource_SendsNormalizedIPAndHeaders(t *testing.T) {
 	source := NewHTTPSource(HTTPConfig{
 		URL: srv.URL + "/{ip}", Headers: map[string]string{"Authorization": "Bearer k"}, Timeout: time.Second,
 	}, nil)
-	if _, err := source.LookupRecord("2001:4860:4860:0:0:0:0:8888", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err != nil {
+	if _, err := source.LookupRecord(context.Background(), "2001:4860:4860:0:0:0:0:8888", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err != nil {
 		t.Fatal(err)
 	}
 	if path != "/2001:4860:4860::8888" || auth != "Bearer k" {
@@ -119,7 +120,7 @@ func TestHTTPSource_InternalAddressesAreNotSent(t *testing.T) {
 		t.Error("the service was called")
 	})
 	for _, ip := range []string{"10.0.0.1", "127.0.0.1", "169.254.1.1", "fe80::1", "fc00::1", "0.0.0.0", "224.0.0.1", "100.64.1.1"} {
-		got, err := source.LookupRecord(ip, FieldMap{"$body": {Key: dbprovider.MetaCountry}})
+		got, err := source.LookupRecord(context.Background(), ip, FieldMap{"$body": {Key: dbprovider.MetaCountry}})
 		if err != nil || got != (dbprovider.Record{}) {
 			t.Errorf("%s: got %+v, %v", ip, got, err)
 		}
@@ -133,7 +134,7 @@ func TestHTTPSource_SendsHostHeader(t *testing.T) {
 	source := NewHTTPSource(HTTPConfig{
 		URL: srv.URL + "/{ip}", Headers: map[string]string{"host": "geo.example"}, Timeout: time.Second,
 	}, nil)
-	if _, err := source.LookupRecord("8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err != nil {
+	if _, err := source.LookupRecord(context.Background(), "8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err != nil {
 		t.Fatal(err)
 	}
 	if host != "geo.example" {
@@ -153,7 +154,7 @@ func TestHTTPSource_FailedLookupsReuseTheConnection(t *testing.T) {
 	defer srv.Close()
 	source := NewHTTPSource(HTTPConfig{URL: srv.URL + "/{ip}", Timeout: time.Second}, nil)
 	for i := 0; i < 5; i++ {
-		if _, err := source.LookupRecord("8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err == nil {
+		if _, err := source.LookupRecord(context.Background(), "8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err == nil {
 			t.Fatal("expected an error")
 		}
 	}
@@ -170,7 +171,7 @@ func TestHTTPSource_DoesNotFollowRedirects(t *testing.T) {
 	source := newTestHTTPSource(t, func(rw http.ResponseWriter, req *http.Request) {
 		http.Redirect(rw, req, target.URL, http.StatusFound)
 	})
-	if _, err := source.LookupRecord("8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err == nil {
+	if _, err := source.LookupRecord(context.Background(), "8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err == nil {
 		t.Fatal("expected an error")
 	}
 }
@@ -180,7 +181,7 @@ func TestHTTPSource_InvalidRedirectOmitsLocation(t *testing.T) {
 		rw.Header().Set("Location", "http://%zz/?token=secret")
 		rw.WriteHeader(http.StatusFound)
 	})
-	_, err := source.LookupRecord("8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}})
+	_, err := source.LookupRecord(context.Background(), "8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}})
 	if err == nil || strings.Contains(err.Error(), "secret") {
 		t.Errorf("got %v", err)
 	}
@@ -195,7 +196,7 @@ func TestHTTPSource_TimeoutErrorAndLogOmitURL(t *testing.T) {
 	source := NewHTTPSource(HTTPConfig{Key: "remote", URL: srv.URL + "/{ip}?token=secret", Timeout: 50 * time.Millisecond},
 		slog.New(slog.NewTextHandler(&logs, nil)))
 	start := time.Now()
-	_, err := source.LookupRecord("8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}})
+	_, err := source.LookupRecord(context.Background(), "8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}})
 	if err == nil {
 		t.Fatal("expected a timeout")
 	}
@@ -233,6 +234,49 @@ func TestValidateHTTP(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if err := ValidateHTTP(HTTPConfig{URL: tt.url}, tt.fields); (err == nil) != tt.ok {
 				t.Errorf("err = %v, want ok %v", err, tt.ok)
+			}
+		})
+	}
+}
+
+// Response shapes of the providers in the README table, with the fields it tells operators to use.
+func TestHTTPSource_ReadmeProviders(t *testing.T) {
+	country := func(path string) FieldMap { return FieldMap{path: {Key: dbprovider.MetaCountry}} }
+	place := func(countryPath, regionPath, cityPath string) FieldMap {
+		return FieldMap{
+			countryPath: {Key: dbprovider.MetaCountry},
+			regionPath:  {Key: dbprovider.MetaRegion},
+			cityPath:    {Key: dbprovider.MetaCity},
+		}
+	}
+	for _, tt := range []struct {
+		provider string
+		body     string
+		fields   FieldMap
+	}{
+		{"GeoJS", `{"country":"US","country_3":"USA","ip":"8.8.8.8","name":"United States"}`, country("country")},
+		{"GeoJS text", "US\n", country("$body")},
+		{"country.is", `{"ip":"8.8.8.8","country":"US"}`, country("country")},
+		{"ipwho.is", `{"success":true,"country":"United States","country_code":"US","region":"R","city":"C"}`, place("country_code", "region", "city")},
+		{"ip-api.com", `{"status":"success","country":"United States","countryCode":"US","region":"VA","regionName":"R","city":"C"}`, place("countryCode", "regionName", "city")},
+		{"ipapi.co", `{"country_code":"US","region":"R","city":"C"}`, place("country_code", "region", "city")},
+		{"DB-IP", `{"ipAddress":"8.8.8.8","countryCode":"US","stateProvCode":"CA","stateProv":"R","city":"C"}`, place("countryCode", "stateProv", "city")},
+		{"IP2Location.io", `{"country_code":"US","country_name":"United States of America","region_name":"R","city_name":"C"}`, place("country_code", "region_name", "city_name")},
+		{"IPinfo Lite", `{"ip":"8.8.8.8","asn":"AS15169","country_code":"US","country":"United States"}`, country("country_code")},
+		{"MaxMind", `{"registered_country":{"iso_code":"CA"},"country":{"iso_code":"US","names":{"en":"United States"}}}`, country("country.iso_code")},
+		{"ipgeolocation.io", `{"ip":"8.8.8.8","location":{"country_code2":"US","country_code3":"USA"},"asn":{"country":"CA"}}`, country("location.country_code2")},
+	} {
+		t.Run(tt.provider, func(t *testing.T) {
+			got, err := newTestHTTPSource(t, respondWith(http.StatusOK, tt.body)).LookupRecord(context.Background(), "8.8.8.8", tt.fields)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := dbprovider.Record{Country: "US"}
+			if len(tt.fields) > 1 {
+				want.Region, want.City = "R", "C"
+			}
+			if got != want {
+				t.Errorf("got %+v want %+v", got, want)
 			}
 		})
 	}

@@ -1,6 +1,7 @@
 package dbprovider
 
 import (
+	"context"
 	"errors"
 	"testing"
 )
@@ -10,15 +11,15 @@ type stubProvider struct {
 	err error
 }
 
-func (s stubProvider) Lookup(string) (Record, error) { return s.rec, s.err }
-func (s stubProvider) Close() error                  { return nil }
+func (s stubProvider) Lookup(context.Context, string) (Record, error) { return s.rec, s.err }
+func (s stubProvider) Close() error                                   { return nil }
 
 func TestCombined_FirstNonEmptyWins(t *testing.T) {
 	c := NewCombined([]Named{
 		{Key: "b_ipinfo", Provider: stubProvider{rec: Record{Country: "US", Asn: "AS1"}}},
 		{Key: "a_maxmind", Provider: stubProvider{rec: Record{Country: "GB", City: "London"}}},
 	})
-	got, err := c.Lookup("8.8.8.8")
+	got, err := c.Lookup(context.Background(), "8.8.8.8")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +39,7 @@ func TestCombined_SkipErrorThenFill(t *testing.T) {
 		{Key: "a", Provider: stubProvider{err: errors.New("missing")}},
 		{Key: "b", Provider: stubProvider{rec: Record{Country: "US"}}},
 	})
-	got, err := c.Lookup("1.1.1.1")
+	got, err := c.Lookup(context.Background(), "1.1.1.1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +53,7 @@ func TestCombined_AllErrors(t *testing.T) {
 		{Key: "a", Provider: stubProvider{err: errors.New("one")}},
 		{Key: "b", Provider: stubProvider{err: errors.New("two")}},
 	})
-	_, err := c.Lookup("1.1.1.1")
+	_, err := c.Lookup(context.Background(), "1.1.1.1")
 	if err == nil || err.Error() != "one" {
 		t.Fatalf("got %v want first error", err)
 	}
@@ -64,9 +65,9 @@ type countingProvider struct {
 	calls *int
 }
 
-func (c countingProvider) Lookup(ip string) (Record, error) {
+func (c countingProvider) Lookup(ctx context.Context, ip string) (Record, error) {
 	*c.calls++
-	return c.stubProvider.Lookup(ip)
+	return c.stubProvider.Lookup(ctx, ip)
 }
 
 func TestCombined_HigherPriorityWins(t *testing.T) {
@@ -75,7 +76,7 @@ func TestCombined_HigherPriorityWins(t *testing.T) {
 		{Key: "m", Priority: -1, Provider: stubProvider{rec: Record{Country: "FR", City: "Paris"}}},
 		{Key: "z", Priority: 10, Provider: stubProvider{rec: Record{Country: "GB"}}},
 	})
-	got, err := c.Lookup("8.8.8.8")
+	got, err := c.Lookup(context.Background(), "8.8.8.8")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +105,7 @@ func TestCombined_SourceIsCalledOnlyForMissingKeys(t *testing.T) {
 				{Key: "second", Priority: -100, FillKeys: tt.fill,
 					Provider: countingProvider{stubProvider{rec: Record{Country: "ES", City: "Madrid"}}, &calls}},
 			})
-			if _, err := c.Lookup("8.8.8.8"); err != nil {
+			if _, err := c.Lookup(context.Background(), "8.8.8.8"); err != nil {
 				t.Fatal(err)
 			}
 			if calls != tt.calls {
@@ -120,12 +121,12 @@ func TestCombined_FailedSourceIsSkipped(t *testing.T) {
 		got, err := NewCombined([]Named{
 			{Key: "works", Provider: stubProvider{rec: Record{Country: "US"}}},
 			{Key: "fails", Priority: priority, FillKeys: []string{MetaCity}, Provider: stubProvider{err: down}},
-		}).Lookup("8.8.8.8")
+		}).Lookup(context.Background(), "8.8.8.8")
 		if err != nil || got.Country != "US" {
 			t.Errorf("priority %d: got %+v, %v", priority, got, err)
 		}
 	}
-	if _, err := NewCombined([]Named{{Key: "fails", Provider: stubProvider{err: down}}}).Lookup("8.8.8.8"); !errors.Is(err, down) {
+	if _, err := NewCombined([]Named{{Key: "fails", Provider: stubProvider{err: down}}}).Lookup(context.Background(), "8.8.8.8"); !errors.Is(err, down) {
 		t.Errorf("only source: got %v want its error", err)
 	}
 }

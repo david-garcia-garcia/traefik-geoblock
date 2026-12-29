@@ -1,6 +1,7 @@
 package dbprovider
 
 import (
+	"context"
 	"fmt"
 	"sort"
 )
@@ -48,7 +49,7 @@ func NewCombined(sources []Named) *Combined {
 
 // Lookup fills empty Record fields from each source that is still needed. A source error
 // is skipped. If every called source errors, the first error is returned.
-func (c *Combined) Lookup(ip string) (Record, error) {
+func (c *Combined) Lookup(ctx context.Context, ip string) (Record, error) {
 	if c == nil || len(c.sources) == 0 {
 		return Record{}, fmt.Errorf("no catalog sources")
 	}
@@ -59,7 +60,7 @@ func (c *Combined) Lookup(ip string) (Record, error) {
 		if !src.needed(out) {
 			continue
 		}
-		rec, err := src.Provider.Lookup(ip)
+		rec, err := src.Provider.Lookup(ctx, ip)
 		if err != nil {
 			if firstErr == nil {
 				firstErr = err
