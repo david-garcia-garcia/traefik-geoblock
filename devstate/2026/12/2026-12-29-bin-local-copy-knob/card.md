@@ -17,7 +17,7 @@ Not yet.
 In progress. 0 items remain.
 
 Priority: unknown — motivation not written
-Reviewed head: 7a67fe0
+Reviewed head: 17966f4
 Owner decision: None.
 
 ## Review scores
@@ -66,7 +66,7 @@ None.
 | --- | --- | --- |
 | Specs in this PR | none | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 7a67fe00dff6a15fd81e87e7919f2d927387b560 | Card must match the branch you measured |
+| Reviewed head | 17966f4eec97ac2b3b2596a51918bd01a667a15d | Card must match the branch you measured |
 
 ### Stored data model
 None.
