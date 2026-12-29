@@ -5,8 +5,8 @@
   "phases": {
     "prepare": {
       "work": true,
-      "card": false,
-      "at": null
+      "card": true,
+      "at": "2026-12-29T19:04:33.003Z"
     },
     "explore": {
       "work": false,
