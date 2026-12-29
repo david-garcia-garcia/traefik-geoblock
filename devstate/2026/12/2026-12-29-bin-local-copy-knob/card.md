@@ -23,7 +23,7 @@ The shared lifecycle already opened a file in place as the fallback when the sta
 In progress. 0 items remain.
 
 Priority: P2 — operators with a very large BIN wait at startup, and the workaround loses automatic updates
-Reviewed head: 8e529f6
+Reviewed head: 18cc4d3
 Owner decision: None.
 
 ## Review scores
@@ -46,7 +46,10 @@ Owner decision: None.
 
 ## Specs
 Worktree:
-- [core_geoblock_database_bin-copy](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-29-bin-local-copy-knob/openspec/changes/bin-local-copy-knob/proposal.md) — modified
+- [core_geoblock_database_bin-copy](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-29-bin-local-copy-knob/openspec/changes/archive/2026-12-29-bin-local-copy-knob/proposal.md) — modified
+
+Completed:
+- [core_geoblock_database_bin-copy](https://github.com/david-garcia-garcia/traefik-geoblock/blob/2026-12-29-bin-local-copy-knob/openspec/specs/core_geoblock_database_bin-copy/spec.md) — modified
 
 
 ## Deviations from the ask
@@ -80,9 +83,9 @@ None.
 ### Review metrics
 | Metric | Value | Why it matters |
 | --- | --- | --- |
-| Specs in this PR | 0 added / 1 modified | Same list as ## Specs |
+| Specs in this PR | 0 added / 2 modified | Same list as ## Specs |
 | Open reviewer comments walked | 0 FIX / 0 ANSWER / 0 open | Unanswered review is merge risk |
-| Reviewed head | 8e529f64346a543c8f78ab7f560eae476e054300 | Card must match the branch you measured |
+| Reviewed head | 18cc4d365f3de409bb21781711e5babfa39ecb28 | Card must match the branch you measured |
 
 ### Stored data model
 None.
