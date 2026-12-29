@@ -29,6 +29,7 @@ databaseSources:
 | `http.maxIPsPerRequest` | A client request with more public IPs to evaluate than this is blocked without calling the service. Default `10`. Private and loopback IPs do not count; IPs in `allowedIPBlocks` do. With several `http` rows, the lowest value applies. It has no effect with `CheckFirst` or `RightmostUntrusted`, which look up one IP. |
 | `http.cacheTTL` | How long an answer is reused, as a duration. Default `24h`, minimum `1s`. `0` turns the cache off. |
 | `http.cacheMaxEntries` | IPs kept in memory; the least recently used is dropped first. Default `10000`. Failures are counted apart, with the same limit. |
+| `http.coalesceLookups` | `true` sends one request when several client requests for the same uncached IP arrive together. Default `false`. **Only with Yaegi v2 or the plugin compiled into Traefik**: see [One request per IP](#one-request-per-ip). |
 | `http.redis.address` | `host:port` of an optional Redis or Valkey, shared by your Traefik instances. See [Cache](#cache). |
 | `http.redis.username`, `http.redis.password`, `http.redis.database`, `http.redis.tls` | Optional. `tls: true` checks the certificate against the system roots. |
 
@@ -79,8 +80,35 @@ databaseSources:
 - **With Redis, memory keeps an answer for at most 10 minutes** before reading Redis again, so an answer can be up to 10 minutes older than `http.cacheTTL`.
 - **Client IPs are stored in Redis**, in the key, until `http.cacheTTL` ends. Protect access to it: whoever can write there can change a client's country.
 - **Changing `url`, `headers`, `fields` or `http.cacheTTL` starts an empty cache.** Old Redis keys (`geoblock:http:v1:…`) expire on their own.
-- Simultaneous first requests from one IP can each call the service.
+- Simultaneous first requests from one IP can each call the service, unless you turn on [`http.coalesceLookups`](#one-request-per-ip).
 - Some providers limit how long you may store their answers. Check their terms and lower `http.cacheTTL` if needed.
+
+## One request per IP
+
+A browser opens several connections at once. If its IP is not in the cache yet, each of them calls the service. With `http.coalesceLookups: true` they wait for a single call and share its answer, or its failure:
+
+```yaml
+databaseSources:
+  geojs:
+    databaseType: http
+    url: "https://get.geojs.io/v1/ip/country/{ip}.json"
+    fields:
+      country: country
+    http:
+      coalesceLookups: true
+```
+
+> [!WARNING]
+> Turn it on only if Traefik runs the plugin in one of these two ways:
+>
+> - **Compiled into Traefik**, for example with [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins).
+> - **With Yaegi v2**: Traefik v3.8 or later with `experimental.defaultRuntimeVersion: v2`. Traefik v3.8 still uses the old interpreter (`v1`) unless you set it.
+>
+> The old interpreter mixes up requests that wait at the same time, so some would continue without a country. The plugin does not detect this: it is off by default, and turning it on is up to you.
+
+- A client that leaves does not end the call, because others may be waiting for it. `http.timeout` still limits it.
+- Each Traefik instance makes its own call, also with Redis.
+- It works with `http.cacheTTL: 0` too: only requests that arrive during a call share it.
 
 ## Common providers
 

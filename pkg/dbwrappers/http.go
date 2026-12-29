@@ -49,6 +49,8 @@ type HTTPConfig struct {
 	// CacheTTL is how long an answer is kept. 0 turns the cache off.
 	CacheTTL        time.Duration
 	CacheMaxEntries int
+	// CoalesceLookups makes requests that miss the same IP together share one call.
+	CoalesceLookups bool
 	Redis           HTTPRedisConfig
 	// OwnerPlugin, OwnerLevel and OwnerFormat name who logs for a shared source, like BINConfig.
 	OwnerPlugin string

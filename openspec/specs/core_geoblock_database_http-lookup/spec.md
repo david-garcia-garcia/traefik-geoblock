@@ -66,7 +66,7 @@ A transport error, a timeout, a status other than 200, a body over 64 KiB, a bod
 - **THEN** `countryHeader` holds the blocked country and `block` denies the request
 
 ### Requirement: Client disconnect ends the lookup
-When the client request is canceled during a lookup, the call to the service SHALL end, no other source SHALL answer in its place, the next handler SHALL NOT be called, and the response status SHALL be 499. The cancellation SHALL NOT be logged as a service failure.
+When the client request is canceled during a lookup, the call to the service SHALL end unless `http.coalesceLookups` is on, no other source SHALL answer in its place, the next handler SHALL NOT be called, and the response status SHALL be 499. The cancellation SHALL NOT be logged as a service failure.
 
 #### Scenario: Client leaves while the service is slow
 - **WHEN** the client disconnects before the service answers and `banIfError` is `false`
@@ -87,6 +87,21 @@ An `http` row SHALL keep each answer by normalized client IP for `http.cacheTTL`
 #### Scenario: Client left during the lookup
 - **WHEN** a lookup ends because its client disconnected
 - **THEN** the next request from that IP asks the service
+
+### Requirement: Simultaneous lookups can share one call
+With `http.coalesceLookups` `true`, requests in one process that miss the same IP on the same row SHALL wait for one call to the service and SHALL share its answer or failure. The call SHALL NOT end when a client leaves; `http.timeout` bounds it. A client that leaves SHALL stop waiting. It SHALL work with `http.cacheTTL` `0`. The default SHALL be `false`, and the docs SHALL say that it needs Yaegi v2 or the plugin compiled into Traefik, because Yaegi v0 runs a `select` shared by goroutines wrong.
+
+#### Scenario: Burst from one IP
+- **WHEN** 50 requests from `8.8.8.8` arrive before the service answers the first
+- **THEN** the service receives one request and all 50 get its answer
+
+#### Scenario: First client leaves
+- **WHEN** the client whose request started the call disconnects while another one waits
+- **THEN** the other client gets the answer, and the service received one request
+
+#### Scenario: Setting omitted
+- **WHEN** `http.coalesceLookups` is not set
+- **THEN** each request that misses the cache calls the service
 
 ### Requirement: Redis is an optional second layer
 With `http.redis.address`, answers SHALL also be stored in Redis for `http.cacheTTL`, under a key that contains no URL, header value or token in clear. Instances with the same `url`, `headers`, `fields` and `http.cacheTTL` SHALL share them. The memory copy SHALL then live at most 10 minutes, counted from when it was read. A Redis failure SHALL NOT fail a lookup: memory and the service SHALL be used, and a warning SHALL be logged at most once per minute. A stored value that is not a valid answer SHALL be ignored. `http.redis` without an address, or with `http.cacheTTL` `0`, SHALL fail plugin creation.
