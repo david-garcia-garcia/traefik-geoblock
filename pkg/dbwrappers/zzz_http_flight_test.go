@@ -155,6 +155,29 @@ type panickingTransport struct{}
 
 func (panickingTransport) RoundTrip(_ *http.Request) (*http.Response, error) { panic("broken") }
 
+type panickingStore struct{}
+
+func (panickingStore) Get(_ context.Context, _ string) (value []byte, found bool, err error) {
+	return nil, false, nil
+}
+
+func (panickingStore) Set(_ context.Context, _ string, _ []byte) error { panic("broken") }
+
+// waitForNoFlights fails when a finished call stays registered: later requests would get its old result.
+func waitForNoFlights(t *testing.T, source *CachedHTTP) {
+	t.Helper()
+	for i := 0; i < 200; i++ {
+		source.flights.mu.Lock()
+		running := len(source.flights.running)
+		source.flights.mu.Unlock()
+		if running == 0 {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Error("the flight was not removed")
+}
+
 // The call runs outside the request goroutine, where net/http does not recover.
 func TestHTTPFlight_TurnsAPanicIntoAnError(t *testing.T) {
 	_, cfg := startGated(t)
@@ -163,9 +186,14 @@ func TestHTTPFlight_TurnsAPanicIntoAnError(t *testing.T) {
 	if _, err := source.LookupRecord(context.Background(), "8.8.8.8"); err == nil {
 		t.Error("want an error")
 	}
-	source.flights.mu.Lock()
-	defer source.flights.mu.Unlock()
-	if len(source.flights.running) > 1 {
-		t.Error("the flight was not removed")
-	}
+	waitForNoFlights(t, source)
+}
+
+func TestHTTPFlight_SurvivesAPanicWhileStoring(t *testing.T) {
+	service, cfg := startGated(t)
+	close(service.gate)
+	source := openCached(t, cfg, nil)
+	source.answers = panickingStore{}
+	wantCountry(t, source, "8.8.8.8", "US")
+	waitForNoFlights(t, source)
 }

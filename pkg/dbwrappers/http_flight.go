@@ -45,27 +45,25 @@ func (c *CachedHTTP) lookupShared(ctx context.Context, key, ip string) (dbprovid
 }
 
 // fly makes the call, hands the result out, and only then stores it. The flight stays joinable until
-// the cache has the answer, so no request finds neither.
+// the cache has the answer, so no request finds neither. Nothing above this goroutine recovers, so a
+// panic that got out would end Traefik.
 func (c *CachedHTTP) fly(key, ip string, flight *httpFlight) {
 	ctx := context.Background()
+	delivered := false
 	defer func() {
+		if cause := recover(); cause != nil {
+			c.logger.Error("http source lookup panicked", "key", c.source.cfg.Key, "cause", cause)
+			if !delivered {
+				flight.err = fmt.Errorf("http source %s: lookup panicked", c.source.cfg.Key)
+				close(flight.done)
+			}
+		}
 		c.flights.mu.Lock()
 		delete(c.flights.running, key)
 		c.flights.mu.Unlock()
 	}()
-	c.callService(ctx, ip, flight)
-	c.keep(ctx, key, flight.rec, flight.err)
-}
-
-// callService fills flight and closes done. A panic becomes an error: outside the request goroutine
-// nothing else would stop it from ending Traefik.
-func (c *CachedHTTP) callService(ctx context.Context, ip string, flight *httpFlight) {
-	defer func() {
-		if cause := recover(); cause != nil {
-			flight.err = fmt.Errorf("http source %s: lookup panicked", c.source.cfg.Key)
-			c.logger.Error("http source lookup panicked", "key", c.source.cfg.Key, "cause", cause)
-		}
-		close(flight.done)
-	}()
 	flight.rec, flight.err = c.source.LookupRecord(ctx, ip, c.fields)
+	delivered = true
+	close(flight.done)
+	c.keep(ctx, key, flight.rec, flight.err)
 }
