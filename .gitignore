@@ -35,3 +35,6 @@ apm_modules/
 docs-site/.build/
 docs-site/.site/
 docs-site/__pycache__/
+
+# Written by benchmarks/run.py while it runs
+benchmarks/middlewares.yml

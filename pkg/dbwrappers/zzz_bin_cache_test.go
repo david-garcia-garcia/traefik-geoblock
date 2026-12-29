@@ -1,0 +1,258 @@
+package dbwrappers
+
+import (
+	"encoding/binary"
+	"net/netip"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sync"
+	"testing"
+
+	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbprovider"
+	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbsource"
+)
+
+func openTestBIN(tb testing.TB, path string) *BIN {
+	tb.Helper()
+	w, err := newBIN(BINConfig{Source: dbsource.Config{Path: path, DatabaseType: dbsource.TypeBIN}}, testLogger())
+	if err != nil {
+		tb.Fatalf("newBIN: %v", err)
+	}
+	tb.Cleanup(w.Close)
+	return w
+}
+
+func testCache(tb testing.TB, w *BIN, preset string, maxEntries int) *CachedBIN {
+	tb.Helper()
+	cached, err := w.Cached(mustFields(tb, preset), maxEntries)
+	if err != nil {
+		tb.Fatalf("Cached: %v", err)
+	}
+	return cached
+}
+
+func requireCountry(t *testing.T, c *CachedBIN, ip, want string) {
+	t.Helper()
+	rec, err := c.LookupRecord(ip)
+	if err != nil || rec.Country != want {
+		t.Fatalf("%s: country=%q err=%v, want %q", ip, rec.Country, err, want)
+	}
+}
+
+// markCached changes the kept Record of ip, so an answer from the cache can be told from the BIN's.
+func markCached(t *testing.T, c *CachedBIN, ip string) {
+	t.Helper()
+	stored, found := c.entries.Get(ip)
+	if !found {
+		t.Fatalf("%s is not kept", ip)
+	}
+	kept, ok := stored.(*cachedRecord)
+	if !ok {
+		t.Fatalf("kept value is %T", stored)
+	}
+	kept.rec = dbprovider.Record{Country: "kept"}
+}
+
+func TestCachedBIN_AnswersFromMemory(t *testing.T) {
+	c := testCache(t, openTestBIN(t, testBIN), PresetIP2LocationLite, 10)
+	requireCountry(t, c, "8.8.8.8", "US")
+	markCached(t, c, "8.8.8.8")
+	requireCountry(t, c, "8.8.8.8", "kept")
+	requireCountry(t, c, "2.125.160.216", "GB")
+}
+
+func TestCachedBIN_EvictsLeastRecentlyUsed(t *testing.T) {
+	c := testCache(t, openTestBIN(t, testBIN), PresetIP2LocationLite, 2)
+	for _, ip := range []string{"8.8.8.8", "8.8.4.4", "8.8.8.8", "9.9.9.9"} {
+		requireCountry(t, c, ip, "US")
+	}
+	if c.entries.Len() != 2 {
+		t.Fatalf("Len()=%d, want 2", c.entries.Len())
+	}
+	if _, found := c.entries.Get("8.8.4.4"); found {
+		t.Fatal("the least recently used IP is still kept")
+	}
+}
+
+func TestCachedBIN_ErrorsAreNotKept(t *testing.T) {
+	c := testCache(t, openTestBIN(t, testBIN), PresetIP2LocationLite, 10)
+	if _, err := c.LookupRecord("not-an-ip"); err == nil {
+		t.Fatal("want an error")
+	}
+	if c.entries.Len() != 0 {
+		t.Fatalf("Len()=%d, want 0", c.entries.Len())
+	}
+}
+
+func TestCachedBIN_HotSwapDropsReplacedFile(t *testing.T) {
+	w := openTestBIN(t, testBIN)
+	c := testCache(t, w, PresetIP2LocationLite, 10)
+	requireCountry(t, c, "8.8.8.8", "US")
+	markCached(t, c, "8.8.8.8")
+	stale, _ := c.entries.Get("8.8.8.8")
+
+	if err := w.life.hotSwap(testBIN, dbsource.TriggerPromote); err != nil {
+		t.Fatalf("hotSwap: %v", err)
+	}
+	requireCountry(t, c, "8.8.8.8", "US")
+	// A lookup that read the replaced file may store its answer after the swap.
+	c.entries.Set("8.8.8.8", stale, 0)
+	requireCountry(t, c, "8.8.8.8", "US")
+}
+
+func TestCachedBIN_ClosedFails(t *testing.T) {
+	w := openTestBIN(t, testBIN)
+	c := testCache(t, w, PresetIP2LocationLite, 10)
+	requireCountry(t, c, "8.8.8.8", "US")
+	w.Close()
+	if _, err := c.LookupRecord("8.8.8.8"); err == nil {
+		t.Fatal("LookupRecord succeeded after Close")
+	}
+}
+
+func TestCachedBIN_SharedBySameFieldsAndSize(t *testing.T) {
+	w := openTestBIN(t, testBIN)
+	c := testCache(t, w, PresetIP2LocationLite, 10)
+	if testCache(t, w, PresetIP2LocationLite, 10) != c {
+		t.Fatal("same fields and size got another cache")
+	}
+	if testCache(t, w, PresetIP2LocationLite, 20) == c {
+		t.Fatal("another size shares the cache")
+	}
+	other, err := w.Cached(FieldMap{"country_long": {Key: dbprovider.MetaCountryName}}, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	requireCountry(t, c, "8.8.8.8", "US")
+	requireCountry(t, other, "8.8.8.8", "")
+}
+
+func TestCachedBIN_Concurrent(t *testing.T) {
+	c := testCache(t, openTestBIN(t, testBIN), PresetIP2LocationLite, 50)
+	var wg sync.WaitGroup
+	for worker := uint32(0); worker < 8; worker++ {
+		wg.Add(1)
+		go func(worker uint32) {
+			defer wg.Done()
+			for i := uint32(0); i < 500; i++ {
+				ip := benchIP(worker*31 + i%100)
+				want, err := c.bin.LookupRecord(ip, c.fields)
+				if err != nil {
+					t.Errorf("%s: %v", ip, err)
+					return
+				}
+				if got, err := c.LookupRecord(ip); err != nil || got != want {
+					t.Errorf("%s: got %+v err=%v, want %+v", ip, got, err, want)
+					return
+				}
+			}
+		}(worker)
+	}
+	wg.Wait()
+}
+
+const benchEntries = 100000
+
+// benchIP spreads n over the public IPv4 space, always the same address for one n.
+func benchIP(n uint32) string {
+	var b [4]byte
+	// An odd multiplier keeps the last three bytes different for 16 million n.
+	binary.BigEndian.PutUint32(b[:], n*2654435761)
+	b[0] = 11 + b[0]%100
+	return netip.AddrFrom4(b).String()
+}
+
+// benchBINs are the committed LITE file and the large DB8, when it is on this machine.
+func benchBINs(b *testing.B, run func(b *testing.B, w *BIN, preset string)) {
+	files := []struct{ name, path, preset string }{
+		{"LITE", testBIN, PresetIP2LocationLite},
+		{"DB8", filepath.Join("..", "..", "testdata", "IP2LOCATION-DB8.BIN"), "ip2location_db8"},
+	}
+	for _, file := range files {
+		b.Run(file.name, func(b *testing.B) {
+			if _, err := os.Stat(file.path); err != nil {
+				b.Skip(err)
+			}
+			run(b, openTestBIN(b, file.path), file.preset)
+		})
+	}
+}
+
+func benchIPs() []string {
+	ips := make([]string, 0, benchEntries)
+	for n := uint32(0); n < benchEntries; n++ {
+		ips = append(ips, benchIP(n))
+	}
+	return ips
+}
+
+func BenchmarkBIN_Lookup(b *testing.B) {
+	ips := benchIPs()
+	benchBINs(b, func(b *testing.B, w *BIN, preset string) {
+		fields := mustFields(b, preset)
+		hits := testCache(b, w, preset, benchEntries)
+		// A cache this small never holds the next of the IPs: every lookup is a miss that evicts.
+		misses := testCache(b, w, preset, 1000)
+		for _, ip := range ips {
+			if _, err := hits.LookupRecord(ip); err != nil {
+				b.Fatal(err)
+			}
+		}
+		lookups := []struct {
+			name   string
+			lookup func(ip string) (dbprovider.Record, error)
+		}{
+			{"direct", func(ip string) (dbprovider.Record, error) { return w.LookupRecord(ip, fields) }},
+			{"hit", hits.LookupRecord},
+			{"miss", misses.LookupRecord},
+		}
+		for _, l := range lookups {
+			b.Run(l.name, func(b *testing.B) {
+				b.ReportAllocs()
+				for i := 0; i < b.N; i++ {
+					if _, err := l.lookup(ips[i%len(ips)]); err != nil {
+						b.Fatal(err)
+					}
+				}
+			})
+			b.Run(l.name+"-parallel", func(b *testing.B) {
+				b.RunParallel(func(pb *testing.PB) {
+					for i := 0; pb.Next(); i++ {
+						if _, err := l.lookup(ips[i%len(ips)]); err != nil {
+							b.Error(err)
+							return
+						}
+					}
+				})
+			})
+		}
+	})
+}
+
+// BenchmarkBIN_CacheMemory reports the heap of a full cache.
+func BenchmarkBIN_CacheMemory(b *testing.B) {
+	ips := benchIPs()
+	benchBINs(b, func(b *testing.B, w *BIN, preset string) {
+		for i := 0; i < b.N; i++ {
+			w.caches = nil
+			before := heapInUse()
+			c := testCache(b, w, preset, benchEntries)
+			for _, ip := range ips {
+				if _, err := c.LookupRecord(ip); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.ReportMetric(float64(heapInUse()-before)/(1<<20), "MB")
+			b.ReportMetric(float64(c.entries.Len()), "entries")
+			runtime.KeepAlive(c)
+		}
+	})
+}
+
+func heapInUse() uint64 {
+	runtime.GC()
+	var m runtime.MemStats
+	runtime.ReadMemStats(&m)
+	return m.HeapAlloc
+}

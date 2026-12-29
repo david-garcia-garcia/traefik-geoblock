@@ -348,6 +348,15 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 			return nil, err
 		}
 		fields := entry.bound
+		if entry.CacheMaxEntries > 0 {
+			cached, err := bin.Cached(fields, entry.CacheMaxEntries)
+			if err != nil {
+				return nil, err
+			}
+			return dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
+				return cached.LookupRecord(ip)
+			}), nil
+		}
 		return dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 			return bin.LookupRecord(ip, fields)
 		}), nil

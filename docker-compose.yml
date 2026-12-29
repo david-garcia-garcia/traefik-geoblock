@@ -447,6 +447,28 @@ services:
       - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.databaseSources.stored.localCopy=${LOCALCOPY:-false}"
       - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.databaseSources.stored.headers.X-Test-Run=${LOCALCOPY_RUN:-1}"
 
+  # cacheMaxEntries on a BIN: repeated lookups come from memory
+  whoami-bincache:
+    image: traefik/whoami
+    container_name: "simple-service-bincache"
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.router-bincache.rule=PathPrefix(`/bincache`)"
+      - "traefik.http.routers.router-bincache.entrypoints=web"
+      - "traefik.http.routers.router-bincache.middlewares=geoblock-bincache@docker"
+      - "traefik.http.services.service-bincache.loadbalancer.server.port=80"
+      - "traefik.http.middlewares.geoblock-bincache.plugin.geoblock.mode=enrichandblock"
+      - "traefik.http.middlewares.geoblock-bincache.plugin.geoblock.countryHeader=X-Ipcountry"
+      - "traefik.http.middlewares.geoblock-bincache.plugin.geoblock.blockedCountries=US"
+      - "traefik.http.middlewares.geoblock-bincache.plugin.geoblock.allowedCountries=DE"
+      - "traefik.http.middlewares.geoblock-bincache.plugin.geoblock.defaultAllow=false"
+      - "traefik.http.middlewares.geoblock-bincache.plugin.geoblock.databaseSources.default_ip2location.enabled=false"
+      - "traefik.http.middlewares.geoblock-bincache.plugin.geoblock.databaseSources.cached.databaseType=bin"
+      - "traefik.http.middlewares.geoblock-bincache.plugin.geoblock.databaseSources.cached.defaultFile=IP2LOCATION-LITE-DB1.IPV6.BIN"
+      - "traefik.http.middlewares.geoblock-bincache.plugin.geoblock.databaseSources.cached.fieldsPreconfigured=ip2location_lite"
+      - "traefik.http.middlewares.geoblock-bincache.plugin.geoblock.databaseSources.cached.cacheMaxEntries=100000"
+
   # NEW: Additional routes sharing existing middleware definitions
   whoami-shared1:
     image: traefik/whoami

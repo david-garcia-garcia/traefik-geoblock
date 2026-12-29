@@ -106,6 +106,24 @@ func (r *Record) Set(key, value string) {
 	}
 }
 
+// Clone copies the text of r, which may point into a larger buffer that a kept Record would
+// hold in memory.
+func (r Record) Clone() Record {
+	return Record{
+		Country:       strings.Clone(r.Country),
+		CountryName:   strings.Clone(r.CountryName),
+		Continent:     strings.Clone(r.Continent),
+		ContinentCode: strings.Clone(r.ContinentCode),
+		Region:        strings.Clone(r.Region),
+		City:          strings.Clone(r.City),
+		Latitude:      strings.Clone(r.Latitude),
+		Longitude:     strings.Clone(r.Longitude),
+		Isp:           strings.Clone(r.Isp),
+		Domain:        strings.Clone(r.Domain),
+		Asn:           strings.Clone(r.Asn),
+	}
+}
+
 // FillEmpty copies non-empty src fields into empty fields of r.
 func (r Record) FillEmpty(src Record) Record {
 	if r.Country == "" {

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -62,6 +63,9 @@ type BIN struct {
 	version *dbutils.DBVersion
 	// closed is set before Stop so a late publish cannot go live.
 	closed atomic.Bool
+	// caches are the lookup caches of this BIN by fields and size. See Cached.
+	cachesMu sync.Mutex
+	caches   map[string]*CachedBIN
 }
 
 const keyPrefixBIN = "bin:"
@@ -184,7 +188,22 @@ func (w *BIN) LookupRecord(ip string, fields FieldMap) (dbprovider.Record, error
 	if w == nil {
 		return dbprovider.Record{}, fmt.Errorf("BIN is not open")
 	}
-	record, err := w.getAll(ip)
+	if w.closed.Load() {
+		return dbprovider.Record{}, fmt.Errorf("BIN is not open")
+	}
+	return lookupBIN(w.db, ip, fields)
+}
+
+// lookupBIN fills Record from db. Callers copy the vendor pointer once and pass that copy.
+// No lock on this path. After Close, closed is true so callers fail without touching the
+// pointer. A concurrent hot-swap may change w.db after the copy; this lookup keeps the handle
+// it already took. Do not read w.db twice: a nil between the check and Get_all panics in the
+// vendor query.
+func lookupBIN(db *ip2loc.DB, ip string, fields FieldMap) (dbprovider.Record, error) {
+	if db == nil {
+		return dbprovider.Record{}, fmt.Errorf("BIN is not open")
+	}
+	record, err := db.Get_all(ip)
 	if err != nil {
 		return dbprovider.Record{}, err
 	}
@@ -197,22 +216,6 @@ func (w *BIN) LookupRecord(ip string, fields FieldMap) (dbprovider.Record, error
 		return binColumn(record, path)
 	})
 	return rec, nil
-}
-
-// getAll copies the vendor pointer once and calls Get_all on that local.
-// No lock on this path. After Close, closed is true so this fails without
-// touching the pointer. A concurrent hot-swap may change w.db after the copy;
-// this lookup keeps the handle it already took. Do not read w.db twice: a nil
-// between the check and Get_all panics in the vendor query.
-func (w *BIN) getAll(ip string) (ip2loc.IP2Locationrecord, error) {
-	if w.closed.Load() {
-		return ip2loc.IP2Locationrecord{}, fmt.Errorf("BIN is not open")
-	}
-	db := w.db
-	if db == nil {
-		return ip2loc.IP2Locationrecord{}, fmt.Errorf("BIN is not open")
-	}
-	return db.Get_all(ip)
 }
 
 // binColumn is one IP2Location Get_all column.

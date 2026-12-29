@@ -44,6 +44,7 @@ _Avoid_: caching in the plugin or in `Combined`; storing the raw response
 - Those opens go through the wrappers reclaim table (`std_go_reclaim.md`) with `bin:<catalogKey>:<hash>` / `mmdb:<catalogKey>:<hash>` keys. Sleep and Close join the keep-current loop by calling `Updater.Stop` only. Wake starts one updater again after the previous Stop has returned. Close marks the wrapper closed before that Stop, then closes the file or reader. Unreclaimed hash ends after grace. `OpenBIN` / `OpenMMDB` hand back the typed wrapper through `reclaim.OpenTyped`, then `LookupRecord(ip, fields)` via `dbprovider.Bind`.
 - After Close returns, that generation stays disposed: Lookup fails, and a download that finishes afterward must not assign a live handle. BIN closes and removes a temp copy opened after Close. `db == nil` is not closed (AllowMissing may start with no file).
 - One catalog row is one wrapper. A BIN ASN LITE row sets `fieldsPreconfigured: ip2location_asn` (map `asn` → `asn`). Lookup copies only that path from `Get_all`.
+- `BIN.Cached(fields, maxEntries)` (row `cacheMaxEntries`, off by default) is an `lru` of mapped Records by IP, in `bin_cache.go`. It lives in the shared BIN, not in `Combined`: middlewares share its memory, and `http` rows keep their own ttl. One cache per fields and size.
 - `Provider.Close` must not close the shared wrapper.
 - Tests call `dbwrappers.Reset`. Short-grace plugin tests call `ResetWith`.
 
@@ -53,6 +54,8 @@ _Avoid_: caching in the plugin or in `Combined`; storing the raw response
 
 - Everything `HTTPSource` returns becomes a request header, and Traefik fails a request whose header value is invalid. **Do** pass new values through `httpValue`, and the country through `httpCountry`.
 - `HTTPSource` errors and logs must not contain the row URL or headers (tokens). `net/http` quotes malformed responses, which may echo them: pass its errors through `withoutRequestURL`.
+- A `CachedBIN` entry holds the vendor handle that answered it, and is a miss once `w.db` is another one. **Do not** replace that with a purge on hot-swap: a lookup that read the old file may store its answer after the purge.
+- Vendor BIN strings point into 256-byte read buffers. **Do** `Record.Clone()` before keeping one, and `strings.Clone` an IP used as a key: it may be a slice of a whole `X-Forwarded-For`.
 - `CachedHTTP` keeps failures and answers without a country for `httpRetryTTL` (10s), in memory only, and never a lookup whose client left. **Do not** give them `http.cacheTTL`: a quota message with status 200 would block a client all day.
 - `CachedHTTP` shares one call between simultaneous lookups of an IP (`http_flight.go`). It waits with a `select` that request goroutines share. Yaegi v0 keeps the cases of a `select` per statement, not per goroutine: under load v0.16.1 woke waiters early or with another request's cancellation, with an empty record and no error. Yaegi v2 and compiled Go do not. `runsInYaegiV0` detects v0 by a struct type without a name and turns sharing off. **Do not** reach `lookupShared` there, and keep the `TestHTTPFlight_*` tests out of `make test-yaegi` (v0.16.1).
 - What `CachedHTTP` reads back becomes headers, so it goes through `decodeAnswer`. Changing the shape of `cachedAnswer` or the JSON names of `Record` needs a new `httpRedisPrefix` version.

@@ -464,6 +464,18 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
         }
     }
 
+    Context "Lookup cache of a BIN" {
+        It "Should give the same answer from the file and from memory" {
+            foreach ($round in 1..3) {
+                $allowed = Invoke-TestRequest -Uri "$script:BaseUrl/bincache" -Headers @{ "X-Real-IP" = $script:TestIPs.German_IP }
+                $allowed.StatusCode | Should -Be 200 -Because "round $round"
+                $allowed.Content | Should -Match "X-Ipcountry: DE"
+                $blocked = Invoke-TestRequest -Uri "$script:BaseUrl/bincache" -Headers @{ "X-Real-IP" = $script:TestIPs.US_Google_DNS }
+                $blocked.StatusCode | Should -Be 403 -Because "round $round"
+            }
+        }
+    }
+
     Context "Edge Cases and Error Handling" {
         It "Should handle malformed IP addresses gracefully" {
             $headers = @{ "X-Real-IP" = "not.an.ip.address" }
