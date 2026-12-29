@@ -1,6 +1,6 @@
-<svg class="upd" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 440" width="1120" height="440" role="img" aria-labelledby="upd-t upd-d" data-scenes="[{&quot;label&quot;:&quot;First start&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The bundled database answers from the first request. Meanwhile the plugin downloads the current one and swaps it in, with no restart.&quot;},{&quot;label&quot;:&quot;Every 24 hours&quot;,&quot;at&quot;:7.83,&quot;caption&quot;:&quot;Once a day the plugin checks the date of the file. It downloads a new one only when the current one is more than 30 days old.&quot;},{&quot;label&quot;:&quot;Restart&quot;,&quot;at&quot;:15.29,&quot;caption&quot;:&quot;With a persistent volume, a restart opens the newest dated file at once. On a temporary folder it would start again from the bundled copy.&quot;},{&quot;label&quot;:&quot;Download fails&quot;,&quot;at&quot;:23.36,&quot;caption&quot;:&quot;If the vendor does not answer, the database already open keeps working. The plugin logs an error and tries again at the next daily check.&quot;}]">
+<svg class="upd" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 440" width="1120" height="440" role="img" aria-labelledby="upd-t upd-d" data-scenes="[{&quot;label&quot;:&quot;First start&quot;,&quot;at&quot;:0.0,&quot;caption&quot;:&quot;The bundled database answers from the first request. Meanwhile the plugin downloads the current one and swaps it in, with no restart.&quot;},{&quot;label&quot;:&quot;Every 24 hours&quot;,&quot;at&quot;:7.83,&quot;caption&quot;:&quot;Once a day the plugin checks the date of the file. It downloads a new one only when the current one is more than 30 days old.&quot;},{&quot;label&quot;:&quot;Restart&quot;,&quot;at&quot;:15.29,&quot;caption&quot;:&quot;With a persistent volume, a restart uses the file already downloaded. On a temporary folder it would start over from the bundled copy.&quot;},{&quot;label&quot;:&quot;Download fails&quot;,&quot;at&quot;:23.17,&quot;caption&quot;:&quot;If the vendor does not answer, the database already open keeps working. The plugin logs an error and tries again at the next daily check.&quot;}]">
 <title id="upd-t">How the plugin keeps a local database up to date</title>
-<desc id="upd-d">The bundled database answers from the first request. Meanwhile the plugin downloads the current one and swaps it in, with no restart. Once a day the plugin checks the date of the file. It downloads a new one only when the current one is more than 30 days old. With a persistent volume, a restart opens the newest dated file at once. On a temporary folder it would start again from the bundled copy. If the vendor does not answer, the database already open keeps working. The plugin logs an error and tries again at the next daily check.</desc>
+<desc id="upd-d">The bundled database answers from the first request. Meanwhile the plugin downloads the current one and swaps it in, with no restart. Once a day the plugin checks the date of the file. It downloads a new one only when the current one is more than 30 days old. With a persistent volume, a restart uses the file already downloaded. On a temporary folder it would start over from the bundled copy. If the vendor does not answer, the database already open keeps working. The plugin logs an error and tries again at the next daily check.</desc>
 <style>
 .upd{--a-bg:#f8fafc;--a-frame:#ffffff;--a-border:#cbd5e1;--a-node:#ffffff;--a-text:#0f172a;--a-muted:#56637a;--a-edge:#94a3b8;--a-on:#ffffff;--a-main:#0f766e;--a-plugin:#ecfdf5;--a-log-bg:#fff7e6;--a-ok:#15803d;--a-bad:#c62828;--a-log:#b45309;--a-info:#2563eb;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif}
 @media (prefers-color-scheme:dark){.upd{--a-bg:#111a22;--a-frame:#17232d;--a-border:#334656;--a-node:#1f2e3a;--a-text:#e6f1f5;--a-muted:#a3b4c2;--a-edge:#678093;--a-on:#0c141a;--a-main:#5eead4;--a-plugin:#12302f;--a-log-bg:#33291a;--a-ok:#4ade80;--a-bad:#f87171;--a-log:#fbbf24;--a-info:#93c5fd}}
@@ -29,69 +29,69 @@
 .upd-glow.upd-bad,.upd-dot.upd-bad{fill:var(--a-bad)}.upd-glow.upd-bad,.upd-trail.upd-bad{stroke:var(--a-bad)}
 .upd-glow.upd-log,.upd-dot.upd-log{fill:var(--a-log)}.upd-glow.upd-log,.upd-trail.upd-log{stroke:var(--a-log)}
 .upd-glow.upd-info,.upd-dot.upd-info{fill:var(--a-info)}.upd-glow.upd-info,.upd-trail.upd-info{stroke:var(--a-info)}
-.upd-anim{opacity:0;animation:31.38s linear infinite}.upd-still{opacity:0}
+.upd-anim{opacity:0;animation:31.19s linear infinite}.upd-still{opacity:0}
 @media (prefers-reduced-motion:reduce){.upd .upd-anim{animation:none}.upd-still{opacity:1}}
-.upd .upd-0{animation-name:upd-0}@keyframes upd-0{0%{opacity:0}1.561%{opacity:0}1.593%{opacity:1;transform:translate(615px,292px)}2.223%{transform:translate(700px,292px)}3.216%{transform:translate(700px,158px)}3.92%{opacity:1;transform:translate(795px,158px)}3.952%{opacity:0}100%{opacity:0}}
-.upd .upd-1{animation-name:upd-1}@keyframes upd-1{0%{opacity:0}1.561%{opacity:0}1.593%{opacity:0.5;stroke-dashoffset:60}4.365%{opacity:0.5;stroke-dashoffset:-314}4.397%{opacity:0}100%{opacity:0}}
-.upd .upd-2{animation-name:upd-2}@keyframes upd-2{0%{opacity:0}3.888%{opacity:0}3.92%{opacity:1;transform:translate(935px,256px)}5.036%{opacity:1;transform:translate(935px,170px)}5.068%{opacity:0}100%{opacity:0}}
-.upd .upd-3{animation-name:upd-3}@keyframes upd-3{0%{opacity:0}3.888%{opacity:0}3.92%{opacity:0.5;stroke-dashoffset:43}5.593%{opacity:0.5;stroke-dashoffset:-86}5.625%{opacity:0}100%{opacity:0}}
-.upd .upd-4{animation-name:upd-4}@keyframes upd-4{0%{opacity:0}5.004%{opacity:0}5.036%{opacity:1;transform:translate(935px,170px)}6.151%{opacity:1;transform:translate(935px,256px)}6.183%{opacity:0}100%{opacity:0}}
-.upd .upd-5{animation-name:upd-5}@keyframes upd-5{0%{opacity:0}5.004%{opacity:0}5.036%{opacity:0.5;stroke-dashoffset:43}6.709%{opacity:0.5;stroke-dashoffset:-86}6.74%{opacity:0}100%{opacity:0}}
-.upd .upd-6{animation-name:upd-6}@keyframes upd-6{0%{opacity:0}6.119%{opacity:0}6.151%{opacity:1;transform:translate(340px,142px)}7.266%{opacity:1;transform:translate(210px,142px)}7.298%{opacity:0}100%{opacity:0}}
-.upd .upd-7{animation-name:upd-7}@keyframes upd-7{0%{opacity:0}6.119%{opacity:0}6.151%{opacity:0.5;stroke-dashoffset:60}7.781%{opacity:0.5;stroke-dashoffset:-130}7.813%{opacity:0}100%{opacity:0}}
-.upd .upd-8{animation-name:upd-8}@keyframes upd-8{0%{opacity:0}7.234%{opacity:0}7.266%{opacity:1;transform:translate(210px,142px)}8.382%{opacity:1;transform:translate(340px,142px)}8.413%{opacity:0}100%{opacity:0}}
-.upd .upd-9{animation-name:upd-9}@keyframes upd-9{0%{opacity:0}7.234%{opacity:0}7.266%{opacity:0.5;stroke-dashoffset:60}8.896%{opacity:0.5;stroke-dashoffset:-130}8.928%{opacity:0}100%{opacity:0}}
-.upd .upd-10{animation-name:upd-10}@keyframes upd-10{0%{opacity:0}9.306%{opacity:0}9.338%{opacity:1;transform:translate(615px,142px)}10.672%{opacity:1;transform:translate(795px,142px)}10.703%{opacity:0}100%{opacity:0}}
-.upd .upd-11{animation-name:upd-11}@keyframes upd-11{0%{opacity:0}9.306%{opacity:0}9.338%{opacity:0.5;stroke-dashoffset:60}11.116%{opacity:0.5;stroke-dashoffset:-180}11.148%{opacity:0}100%{opacity:0}}
-.upd .upd-12{animation-name:upd-12}@keyframes upd-12{0%{opacity:0}10.64%{opacity:0}10.672%{opacity:1;transform:translate(935px,256px)}11.787%{opacity:1;transform:translate(935px,170px)}11.819%{opacity:0}100%{opacity:0}}
-.upd .upd-13{animation-name:upd-13}@keyframes upd-13{0%{opacity:0}10.64%{opacity:0}10.672%{opacity:0.5;stroke-dashoffset:43}12.345%{opacity:0.5;stroke-dashoffset:-86}12.376%{opacity:0}100%{opacity:0}}
-.upd .upd-14{animation-name:upd-14}@keyframes upd-14{0%{opacity:0}11.755%{opacity:0}11.787%{opacity:1;transform:translate(935px,170px)}12.902%{opacity:1;transform:translate(935px,256px)}12.934%{opacity:0}100%{opacity:0}}
-.upd .upd-15{animation-name:upd-15}@keyframes upd-15{0%{opacity:0}11.755%{opacity:0}11.787%{opacity:0.5;stroke-dashoffset:43}13.46%{opacity:0.5;stroke-dashoffset:-86}13.492%{opacity:0}100%{opacity:0}}
-.upd .upd-16{animation-name:upd-16}@keyframes upd-16{0%{opacity:0}3.761%{opacity:0}4.398%{opacity:1}10.512%{opacity:1}11.15%{opacity:0}100%{opacity:0}}
-.upd .upd-17{animation-name:upd-17}@keyframes upd-17{0%{opacity:0}3.761%{opacity:0}4.398%{opacity:1}10.512%{opacity:1}11.15%{opacity:0}100%{opacity:0}}
-.upd .upd-18{animation-name:upd-18}@keyframes upd-18{0%{opacity:0}7.107%{opacity:0}7.744%{opacity:1}24.325%{opacity:1}24.962%{opacity:0}100%{opacity:0}}
-.upd .upd-19{animation-name:upd-19}@keyframes upd-19{0%{opacity:0}8.222%{opacity:0}8.86%{opacity:1}24.325%{opacity:1}24.962%{opacity:0}100%{opacity:0}}
-.upd .upd-20{animation-name:upd-20}@keyframes upd-20{0%{opacity:0}8.222%{opacity:0}8.86%{opacity:1}24.325%{opacity:1}24.962%{opacity:0}100%{opacity:0}}
-.upd .upd-21{animation-name:upd-21}@keyframes upd-21{0%{opacity:0}10.512%{opacity:0}11.15%{opacity:1}24.325%{opacity:1}24.962%{opacity:0}100%{opacity:0}}
-.upd .upd-22{animation-name:upd-22}@keyframes upd-22{0%{opacity:0}10.512%{opacity:0}11.15%{opacity:1}24.325%{opacity:1}24.962%{opacity:0}100%{opacity:0}}
-.upd .upd-23{animation-name:upd-23}@keyframes upd-23{0%{opacity:0}0.637%{opacity:1}24.325%{opacity:1}24.962%{opacity:0}100%{opacity:0}}
-.upd .upd-24{animation-name:upd-24}@keyframes upd-24{0%{opacity:0}29.073%{opacity:0}29.105%{opacity:1;transform:translate(340px,142px)}30.22%{opacity:1;transform:translate(210px,142px)}30.252%{opacity:0}100%{opacity:0}}
-.upd .upd-25{animation-name:upd-25}@keyframes upd-25{0%{opacity:0}29.073%{opacity:0}29.105%{opacity:0.5;stroke-dashoffset:60}30.735%{opacity:0.5;stroke-dashoffset:-130}30.767%{opacity:0}100%{opacity:0}}
-.upd .upd-26{animation-name:upd-26}@keyframes upd-26{0%{opacity:0}30.188%{opacity:0}30.22%{opacity:1;transform:translate(210px,142px)}31.335%{opacity:1;transform:translate(340px,142px)}31.367%{opacity:0}100%{opacity:0}}
-.upd .upd-27{animation-name:upd-27}@keyframes upd-27{0%{opacity:0}30.188%{opacity:0}30.22%{opacity:0.5;stroke-dashoffset:60}31.85%{opacity:0.5;stroke-dashoffset:-130}31.882%{opacity:0}100%{opacity:0}}
-.upd .upd-28{animation-name:upd-28}@keyframes upd-28{0%{opacity:0}32.259%{opacity:0}32.291%{opacity:1;transform:translate(615px,142px)}33.625%{opacity:1;transform:translate(795px,142px)}33.657%{opacity:0}100%{opacity:0}}
-.upd .upd-29{animation-name:upd-29}@keyframes upd-29{0%{opacity:0}32.259%{opacity:0}32.291%{opacity:0.5;stroke-dashoffset:60}34.07%{opacity:0.5;stroke-dashoffset:-180}34.102%{opacity:0}100%{opacity:0}}
-.upd .upd-30{animation-name:upd-30}@keyframes upd-30{0%{opacity:0}26.396%{opacity:0}27.033%{opacity:1}33.466%{opacity:1}34.103%{opacity:0}100%{opacity:0}}
-.upd .upd-31{animation-name:upd-31}@keyframes upd-31{0%{opacity:0}26.396%{opacity:0}27.033%{opacity:1}31.176%{opacity:1}31.813%{opacity:0}100%{opacity:0}}
-.upd .upd-32{animation-name:upd-32}@keyframes upd-32{0%{opacity:0}26.396%{opacity:0}27.033%{opacity:1}31.176%{opacity:1}31.813%{opacity:0}100%{opacity:0}}
-.upd .upd-33{animation-name:upd-33}@keyframes upd-33{0%{opacity:0}30.061%{opacity:0}30.698%{opacity:1}48.073%{opacity:1}48.71%{opacity:0}100%{opacity:0}}
-.upd .upd-34{animation-name:upd-34}@keyframes upd-34{0%{opacity:0}31.176%{opacity:0}31.813%{opacity:1}48.073%{opacity:1}48.71%{opacity:0}100%{opacity:0}}
-.upd .upd-35{animation-name:upd-35}@keyframes upd-35{0%{opacity:0}31.176%{opacity:0}31.813%{opacity:1}48.073%{opacity:1}48.71%{opacity:0}100%{opacity:0}}
-.upd .upd-36{animation-name:upd-36}@keyframes upd-36{0%{opacity:0}33.466%{opacity:0}34.103%{opacity:1}48.073%{opacity:1}48.71%{opacity:0}100%{opacity:0}}
-.upd .upd-37{animation-name:upd-37}@keyframes upd-37{0%{opacity:0}33.466%{opacity:0}34.103%{opacity:1}48.073%{opacity:1}48.71%{opacity:0}100%{opacity:0}}
-.upd .upd-38{animation-name:upd-38}@keyframes upd-38{0%{opacity:0}24.962%{opacity:0}25.599%{opacity:1}48.073%{opacity:1}48.71%{opacity:0}100%{opacity:0}}
-.upd .upd-39{animation-name:upd-39}@keyframes upd-39{0%{opacity:0}51.546%{opacity:0}51.578%{opacity:1;transform:translate(615px,142px)}52.912%{opacity:1;transform:translate(795px,142px)}52.944%{opacity:0}100%{opacity:0}}
-.upd .upd-40{animation-name:upd-40}@keyframes upd-40{0%{opacity:0}51.546%{opacity:0}51.578%{opacity:0.5;stroke-dashoffset:60}53.357%{opacity:0.5;stroke-dashoffset:-180}53.389%{opacity:0}100%{opacity:0}}
-.upd .upd-41{animation-name:upd-41}@keyframes upd-41{0%{opacity:0}52.88%{opacity:0}52.912%{opacity:1;transform:translate(935px,256px)}54.027%{opacity:1;transform:translate(935px,170px)}54.059%{opacity:0}100%{opacity:0}}
-.upd .upd-42{animation-name:upd-42}@keyframes upd-42{0%{opacity:0}52.88%{opacity:0}52.912%{opacity:0.5;stroke-dashoffset:43}54.585%{opacity:0.5;stroke-dashoffset:-86}54.617%{opacity:0}100%{opacity:0}}
-.upd .upd-43{animation-name:upd-43}@keyframes upd-43{0%{opacity:0}53.996%{opacity:0}54.027%{opacity:1;transform:translate(935px,170px)}55.143%{opacity:1;transform:translate(935px,256px)}55.175%{opacity:0}100%{opacity:0}}
-.upd .upd-44{animation-name:upd-44}@keyframes upd-44{0%{opacity:0}53.996%{opacity:0}54.027%{opacity:0.5;stroke-dashoffset:43}55.7%{opacity:0.5;stroke-dashoffset:-86}55.732%{opacity:0}100%{opacity:0}}
-.upd .upd-45{animation-name:upd-45}@keyframes upd-45{0%{opacity:0}50.144%{opacity:0}50.781%{opacity:1}73.794%{opacity:1}74.431%{opacity:0}100%{opacity:0}}
-.upd .upd-46{animation-name:upd-46}@keyframes upd-46{0%{opacity:0}50.144%{opacity:0}50.781%{opacity:1}73.794%{opacity:1}74.431%{opacity:0}100%{opacity:0}}
-.upd .upd-47{animation-name:upd-47}@keyframes upd-47{0%{opacity:0}52.753%{opacity:0}53.39%{opacity:1}73.794%{opacity:1}74.431%{opacity:0}100%{opacity:0}}
-.upd .upd-48{animation-name:upd-48}@keyframes upd-48{0%{opacity:0}52.753%{opacity:0}53.39%{opacity:1}73.794%{opacity:1}74.431%{opacity:0}100%{opacity:0}}
-.upd .upd-49{animation-name:upd-49}@keyframes upd-49{0%{opacity:0}48.71%{opacity:0}49.347%{opacity:1}73.794%{opacity:1}74.431%{opacity:0}100%{opacity:0}}
-.upd .upd-50{animation-name:upd-50}@keyframes upd-50{0%{opacity:0}75.992%{opacity:0}76.024%{opacity:1;transform:translate(340px,142px)}77.14%{opacity:1;transform:translate(210px,142px)}77.171%{opacity:0}100%{opacity:0}}
-.upd .upd-51{animation-name:upd-51}@keyframes upd-51{0%{opacity:0}75.992%{opacity:0}76.024%{opacity:0.5;stroke-dashoffset:60}77.654%{opacity:0.5;stroke-dashoffset:-130}77.686%{opacity:0}100%{opacity:0}}
-.upd .upd-52{animation-name:upd-52}@keyframes upd-52{0%{opacity:0}78.064%{opacity:0}78.096%{opacity:1;transform:translate(935px,256px)}79.211%{opacity:1;transform:translate(935px,170px)}79.243%{opacity:0}100%{opacity:0}}
-.upd .upd-53{animation-name:upd-53}@keyframes upd-53{0%{opacity:0}78.064%{opacity:0}78.096%{opacity:0.5;stroke-dashoffset:43}79.769%{opacity:0.5;stroke-dashoffset:-86}79.8%{opacity:0}100%{opacity:0}}
-.upd .upd-54{animation-name:upd-54}@keyframes upd-54{0%{opacity:0}79.179%{opacity:0}79.211%{opacity:1;transform:translate(935px,170px)}80.326%{opacity:1;transform:translate(935px,256px)}80.358%{opacity:0}100%{opacity:0}}
-.upd .upd-55{animation-name:upd-55}@keyframes upd-55{0%{opacity:0}79.179%{opacity:0}79.211%{opacity:0.5;stroke-dashoffset:43}80.884%{opacity:0.5;stroke-dashoffset:-86}80.916%{opacity:0}100%{opacity:0}}
-.upd .upd-56{animation-name:upd-56}@keyframes upd-56{0%{opacity:0}75.865%{opacity:0}76.502%{opacity:1}99.363%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.upd .upd-57{animation-name:upd-57}@keyframes upd-57{0%{opacity:0}76.98%{opacity:0}77.618%{opacity:1}99.363%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.upd .upd-58{animation-name:upd-58}@keyframes upd-58{0%{opacity:0}76.98%{opacity:0}77.618%{opacity:1}99.363%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.upd .upd-59{animation-name:upd-59}@keyframes upd-59{0%{opacity:0}77.936%{opacity:0}78.574%{opacity:1}99.363%{opacity:1}100%{opacity:0}100%{opacity:0}}
-.upd .upd-60{animation-name:upd-60}@keyframes upd-60{0%{opacity:0}74.431%{opacity:0}75.068%{opacity:1}99.363%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.upd .upd-0{animation-name:upd-0}@keyframes upd-0{0%{opacity:0}1.571%{opacity:0}1.603%{opacity:1;transform:translate(615px,292px)}2.237%{transform:translate(700px,292px)}3.236%{transform:translate(700px,158px)}3.944%{opacity:1;transform:translate(795px,158px)}3.976%{opacity:0}100%{opacity:0}}
+.upd .upd-1{animation-name:upd-1}@keyframes upd-1{0%{opacity:0}1.571%{opacity:0}1.603%{opacity:0.5;stroke-dashoffset:60}4.392%{opacity:0.5;stroke-dashoffset:-314}4.424%{opacity:0}100%{opacity:0}}
+.upd .upd-2{animation-name:upd-2}@keyframes upd-2{0%{opacity:0}3.912%{opacity:0}3.944%{opacity:1;transform:translate(935px,256px)}5.066%{opacity:1;transform:translate(935px,170px)}5.098%{opacity:0}100%{opacity:0}}
+.upd .upd-3{animation-name:upd-3}@keyframes upd-3{0%{opacity:0}3.912%{opacity:0}3.944%{opacity:0.5;stroke-dashoffset:43}5.627%{opacity:0.5;stroke-dashoffset:-86}5.66%{opacity:0}100%{opacity:0}}
+.upd .upd-4{animation-name:upd-4}@keyframes upd-4{0%{opacity:0}5.034%{opacity:0}5.066%{opacity:1;transform:translate(935px,170px)}6.189%{opacity:1;transform:translate(935px,256px)}6.221%{opacity:0}100%{opacity:0}}
+.upd .upd-5{animation-name:upd-5}@keyframes upd-5{0%{opacity:0}5.034%{opacity:0}5.066%{opacity:0.5;stroke-dashoffset:43}6.75%{opacity:0.5;stroke-dashoffset:-86}6.782%{opacity:0}100%{opacity:0}}
+.upd .upd-6{animation-name:upd-6}@keyframes upd-6{0%{opacity:0}6.156%{opacity:0}6.189%{opacity:1;transform:translate(340px,142px)}7.311%{opacity:1;transform:translate(210px,142px)}7.343%{opacity:0}100%{opacity:0}}
+.upd .upd-7{animation-name:upd-7}@keyframes upd-7{0%{opacity:0}6.156%{opacity:0}6.189%{opacity:0.5;stroke-dashoffset:60}7.829%{opacity:0.5;stroke-dashoffset:-130}7.861%{opacity:0}100%{opacity:0}}
+.upd .upd-8{animation-name:upd-8}@keyframes upd-8{0%{opacity:0}7.279%{opacity:0}7.311%{opacity:1;transform:translate(210px,142px)}8.433%{opacity:1;transform:translate(340px,142px)}8.465%{opacity:0}100%{opacity:0}}
+.upd .upd-9{animation-name:upd-9}@keyframes upd-9{0%{opacity:0}7.279%{opacity:0}7.311%{opacity:0.5;stroke-dashoffset:60}8.951%{opacity:0.5;stroke-dashoffset:-130}8.983%{opacity:0}100%{opacity:0}}
+.upd .upd-10{animation-name:upd-10}@keyframes upd-10{0%{opacity:0}9.363%{opacity:0}9.395%{opacity:1;transform:translate(615px,142px)}10.737%{opacity:1;transform:translate(795px,142px)}10.769%{opacity:0}100%{opacity:0}}
+.upd .upd-11{animation-name:upd-11}@keyframes upd-11{0%{opacity:0}9.363%{opacity:0}9.395%{opacity:0.5;stroke-dashoffset:60}11.184%{opacity:0.5;stroke-dashoffset:-180}11.216%{opacity:0}100%{opacity:0}}
+.upd .upd-12{animation-name:upd-12}@keyframes upd-12{0%{opacity:0}10.705%{opacity:0}10.737%{opacity:1;transform:translate(935px,256px)}11.859%{opacity:1;transform:translate(935px,170px)}11.891%{opacity:0}100%{opacity:0}}
+.upd .upd-13{animation-name:upd-13}@keyframes upd-13{0%{opacity:0}10.705%{opacity:0}10.737%{opacity:0.5;stroke-dashoffset:43}12.42%{opacity:0.5;stroke-dashoffset:-86}12.452%{opacity:0}100%{opacity:0}}
+.upd .upd-14{animation-name:upd-14}@keyframes upd-14{0%{opacity:0}11.827%{opacity:0}11.859%{opacity:1;transform:translate(935px,170px)}12.981%{opacity:1;transform:translate(935px,256px)}13.013%{opacity:0}100%{opacity:0}}
+.upd .upd-15{animation-name:upd-15}@keyframes upd-15{0%{opacity:0}11.827%{opacity:0}11.859%{opacity:0.5;stroke-dashoffset:43}13.542%{opacity:0.5;stroke-dashoffset:-86}13.574%{opacity:0}100%{opacity:0}}
+.upd .upd-16{animation-name:upd-16}@keyframes upd-16{0%{opacity:0}3.784%{opacity:0}4.425%{opacity:1}10.576%{opacity:1}11.218%{opacity:0}100%{opacity:0}}
+.upd .upd-17{animation-name:upd-17}@keyframes upd-17{0%{opacity:0}3.784%{opacity:0}4.425%{opacity:1}10.576%{opacity:1}11.218%{opacity:0}100%{opacity:0}}
+.upd .upd-18{animation-name:upd-18}@keyframes upd-18{0%{opacity:0}7.15%{opacity:0}7.792%{opacity:1}24.473%{opacity:1}25.115%{opacity:0}100%{opacity:0}}
+.upd .upd-19{animation-name:upd-19}@keyframes upd-19{0%{opacity:0}8.273%{opacity:0}8.914%{opacity:1}24.473%{opacity:1}25.115%{opacity:0}100%{opacity:0}}
+.upd .upd-20{animation-name:upd-20}@keyframes upd-20{0%{opacity:0}8.273%{opacity:0}8.914%{opacity:1}24.473%{opacity:1}25.115%{opacity:0}100%{opacity:0}}
+.upd .upd-21{animation-name:upd-21}@keyframes upd-21{0%{opacity:0}10.576%{opacity:0}11.218%{opacity:1}24.473%{opacity:1}25.115%{opacity:0}100%{opacity:0}}
+.upd .upd-22{animation-name:upd-22}@keyframes upd-22{0%{opacity:0}10.576%{opacity:0}11.218%{opacity:1}24.473%{opacity:1}25.115%{opacity:0}100%{opacity:0}}
+.upd .upd-23{animation-name:upd-23}@keyframes upd-23{0%{opacity:0}0.641%{opacity:1}24.473%{opacity:1}25.115%{opacity:0}100%{opacity:0}}
+.upd .upd-24{animation-name:upd-24}@keyframes upd-24{0%{opacity:0}29.25%{opacity:0}29.282%{opacity:1;transform:translate(340px,142px)}30.405%{opacity:1;transform:translate(210px,142px)}30.437%{opacity:0}100%{opacity:0}}
+.upd .upd-25{animation-name:upd-25}@keyframes upd-25{0%{opacity:0}29.25%{opacity:0}29.282%{opacity:0.5;stroke-dashoffset:60}30.922%{opacity:0.5;stroke-dashoffset:-130}30.955%{opacity:0}100%{opacity:0}}
+.upd .upd-26{animation-name:upd-26}@keyframes upd-26{0%{opacity:0}30.373%{opacity:0}30.405%{opacity:1;transform:translate(210px,142px)}31.527%{opacity:1;transform:translate(340px,142px)}31.559%{opacity:0}100%{opacity:0}}
+.upd .upd-27{animation-name:upd-27}@keyframes upd-27{0%{opacity:0}30.373%{opacity:0}30.405%{opacity:0.5;stroke-dashoffset:60}32.045%{opacity:0.5;stroke-dashoffset:-130}32.077%{opacity:0}100%{opacity:0}}
+.upd .upd-28{animation-name:upd-28}@keyframes upd-28{0%{opacity:0}32.456%{opacity:0}32.489%{opacity:1;transform:translate(615px,142px)}33.831%{opacity:1;transform:translate(795px,142px)}33.863%{opacity:0}100%{opacity:0}}
+.upd .upd-29{animation-name:upd-29}@keyframes upd-29{0%{opacity:0}32.456%{opacity:0}32.489%{opacity:0.5;stroke-dashoffset:60}34.278%{opacity:0.5;stroke-dashoffset:-180}34.31%{opacity:0}100%{opacity:0}}
+.upd .upd-30{animation-name:upd-30}@keyframes upd-30{0%{opacity:0}26.557%{opacity:0}27.198%{opacity:1}33.67%{opacity:1}34.312%{opacity:0}100%{opacity:0}}
+.upd .upd-31{animation-name:upd-31}@keyframes upd-31{0%{opacity:0}26.557%{opacity:0}27.198%{opacity:1}31.366%{opacity:1}32.008%{opacity:0}100%{opacity:0}}
+.upd .upd-32{animation-name:upd-32}@keyframes upd-32{0%{opacity:0}26.557%{opacity:0}27.198%{opacity:1}31.366%{opacity:1}32.008%{opacity:0}100%{opacity:0}}
+.upd .upd-33{animation-name:upd-33}@keyframes upd-33{0%{opacity:0}30.244%{opacity:0}30.885%{opacity:1}48.366%{opacity:1}49.008%{opacity:0}100%{opacity:0}}
+.upd .upd-34{animation-name:upd-34}@keyframes upd-34{0%{opacity:0}31.366%{opacity:0}32.008%{opacity:1}48.366%{opacity:1}49.008%{opacity:0}100%{opacity:0}}
+.upd .upd-35{animation-name:upd-35}@keyframes upd-35{0%{opacity:0}31.366%{opacity:0}32.008%{opacity:1}48.366%{opacity:1}49.008%{opacity:0}100%{opacity:0}}
+.upd .upd-36{animation-name:upd-36}@keyframes upd-36{0%{opacity:0}33.67%{opacity:0}34.312%{opacity:1}48.366%{opacity:1}49.008%{opacity:0}100%{opacity:0}}
+.upd .upd-37{animation-name:upd-37}@keyframes upd-37{0%{opacity:0}33.67%{opacity:0}34.312%{opacity:1}48.366%{opacity:1}49.008%{opacity:0}100%{opacity:0}}
+.upd .upd-38{animation-name:upd-38}@keyframes upd-38{0%{opacity:0}25.115%{opacity:0}25.756%{opacity:1}48.366%{opacity:1}49.008%{opacity:0}100%{opacity:0}}
+.upd .upd-39{animation-name:upd-39}@keyframes upd-39{0%{opacity:0}51.861%{opacity:0}51.893%{opacity:1;transform:translate(615px,142px)}53.235%{opacity:1;transform:translate(795px,142px)}53.267%{opacity:0}100%{opacity:0}}
+.upd .upd-40{animation-name:upd-40}@keyframes upd-40{0%{opacity:0}51.861%{opacity:0}51.893%{opacity:0.5;stroke-dashoffset:60}53.683%{opacity:0.5;stroke-dashoffset:-180}53.715%{opacity:0}100%{opacity:0}}
+.upd .upd-41{animation-name:upd-41}@keyframes upd-41{0%{opacity:0}53.203%{opacity:0}53.235%{opacity:1;transform:translate(935px,256px)}54.357%{opacity:1;transform:translate(935px,170px)}54.389%{opacity:0}100%{opacity:0}}
+.upd .upd-42{animation-name:upd-42}@keyframes upd-42{0%{opacity:0}53.203%{opacity:0}53.235%{opacity:0.5;stroke-dashoffset:43}54.918%{opacity:0.5;stroke-dashoffset:-86}54.95%{opacity:0}100%{opacity:0}}
+.upd .upd-43{animation-name:upd-43}@keyframes upd-43{0%{opacity:0}54.325%{opacity:0}54.357%{opacity:1;transform:translate(935px,170px)}55.479%{opacity:1;transform:translate(935px,256px)}55.512%{opacity:0}100%{opacity:0}}
+.upd .upd-44{animation-name:upd-44}@keyframes upd-44{0%{opacity:0}54.325%{opacity:0}54.357%{opacity:0.5;stroke-dashoffset:43}56.041%{opacity:0.5;stroke-dashoffset:-86}56.073%{opacity:0}100%{opacity:0}}
+.upd .upd-45{animation-name:upd-45}@keyframes upd-45{0%{opacity:0}50.45%{opacity:0}51.092%{opacity:1}73.634%{opacity:1}74.275%{opacity:0}100%{opacity:0}}
+.upd .upd-46{animation-name:upd-46}@keyframes upd-46{0%{opacity:0}50.45%{opacity:0}51.092%{opacity:1}73.634%{opacity:1}74.275%{opacity:0}100%{opacity:0}}
+.upd .upd-47{animation-name:upd-47}@keyframes upd-47{0%{opacity:0}53.075%{opacity:0}53.716%{opacity:1}73.634%{opacity:1}74.275%{opacity:0}100%{opacity:0}}
+.upd .upd-48{animation-name:upd-48}@keyframes upd-48{0%{opacity:0}53.075%{opacity:0}53.716%{opacity:1}73.634%{opacity:1}74.275%{opacity:0}100%{opacity:0}}
+.upd .upd-49{animation-name:upd-49}@keyframes upd-49{0%{opacity:0}49.008%{opacity:0}49.649%{opacity:1}73.634%{opacity:1}74.275%{opacity:0}100%{opacity:0}}
+.upd .upd-50{animation-name:upd-50}@keyframes upd-50{0%{opacity:0}75.846%{opacity:0}75.878%{opacity:1;transform:translate(340px,142px)}77%{opacity:1;transform:translate(210px,142px)}77.032%{opacity:0}100%{opacity:0}}
+.upd .upd-51{animation-name:upd-51}@keyframes upd-51{0%{opacity:0}75.846%{opacity:0}75.878%{opacity:0.5;stroke-dashoffset:60}77.518%{opacity:0.5;stroke-dashoffset:-130}77.55%{opacity:0}100%{opacity:0}}
+.upd .upd-52{animation-name:upd-52}@keyframes upd-52{0%{opacity:0}77.93%{opacity:0}77.962%{opacity:1;transform:translate(935px,256px)}79.084%{opacity:1;transform:translate(935px,170px)}79.116%{opacity:0}100%{opacity:0}}
+.upd .upd-53{animation-name:upd-53}@keyframes upd-53{0%{opacity:0}77.93%{opacity:0}77.962%{opacity:0.5;stroke-dashoffset:43}79.645%{opacity:0.5;stroke-dashoffset:-86}79.677%{opacity:0}100%{opacity:0}}
+.upd .upd-54{animation-name:upd-54}@keyframes upd-54{0%{opacity:0}79.052%{opacity:0}79.084%{opacity:1;transform:translate(935px,170px)}80.206%{opacity:1;transform:translate(935px,256px)}80.238%{opacity:0}100%{opacity:0}}
+.upd .upd-55{animation-name:upd-55}@keyframes upd-55{0%{opacity:0}79.052%{opacity:0}79.084%{opacity:0.5;stroke-dashoffset:43}80.767%{opacity:0.5;stroke-dashoffset:-86}80.799%{opacity:0}100%{opacity:0}}
+.upd .upd-56{animation-name:upd-56}@keyframes upd-56{0%{opacity:0}75.718%{opacity:0}76.359%{opacity:1}99.359%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.upd .upd-57{animation-name:upd-57}@keyframes upd-57{0%{opacity:0}76.84%{opacity:0}77.481%{opacity:1}99.359%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.upd .upd-58{animation-name:upd-58}@keyframes upd-58{0%{opacity:0}76.84%{opacity:0}77.481%{opacity:1}99.359%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.upd .upd-59{animation-name:upd-59}@keyframes upd-59{0%{opacity:0}77.802%{opacity:0}78.443%{opacity:1}99.359%{opacity:1}100%{opacity:0}100%{opacity:0}}
+.upd .upd-60{animation-name:upd-60}@keyframes upd-60{0%{opacity:0}74.275%{opacity:0}74.916%{opacity:1}99.359%{opacity:1}100%{opacity:0}100%{opacity:0}}
 </style>
 <defs><marker id="upd-edge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="upd-head-edge" d="M0 0L10 5L0 10z"/></marker><marker id="upd-log" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="upd-head-log" d="M0 0L10 5L0 10z"/></marker><marker id="upd-decision" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path class="upd-head-decision" d="M0 0L10 5L0 10z"/></marker></defs>
 <rect class="upd-bg" x="0.5" y="0.5" width="1119" height="439" rx="14"/>
@@ -164,7 +164,7 @@
 <circle class="upd-dot upd-ok upd-anim upd-43" r="6.5"/>
 <rect class="upd-glow upd-ok upd-anim upd-45" x="365" y="114" width="250" height="56" rx="10"/>
 <rect class="upd-glow upd-ok upd-anim upd-47" x="795" y="114" width="280" height="56" rx="10"/>
-<text class="upd-caption upd-anim upd-49"><tspan x="560" y="395">With a persistent volume, a restart opens the newest dated file at</tspan><tspan x="560" y="417">once. On a temporary folder it would start again from the bundled copy.</tspan></text>
+<text class="upd-caption upd-anim upd-49"><tspan x="560" y="395">With a persistent volume, a restart uses the file already downloaded.</tspan><tspan x="560" y="417">On a temporary folder it would start over from the bundled copy.</tspan></text>
 <circle class="upd-dot upd-info upd-anim upd-50" r="6.5"/>
 <circle class="upd-dot upd-info upd-anim upd-52" r="6.5"/>
 <circle class="upd-dot upd-ok upd-anim upd-54" r="6.5"/>

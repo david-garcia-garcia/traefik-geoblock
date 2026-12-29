@@ -5,7 +5,7 @@ Selects one client hop for enrich and block from `ipHeaders` by walking the coll
 ## Requirements
 
 ### Requirement: RightmostUntrusted consumes the client-address owner's chain
-When `ipHeaderStrategy` is `RightmostUntrusted`, the plugin SHALL take the hop chain from this plugin's client-address owner (`collectHops` / `rightmostChain` in `pkg/geoblock/ip.go`). That chain SHALL keep hop order and repeated addresses. The plugin MUST NOT rebuild the chain from `GetRemoteIPs` (first-occurrence dedup). The plugin MUST NOT copy Traefik `ipStrategy.excludedIPs`. An empty chain SHALL use the existing empty-hop path (`banIfError`). The plugin MUST NOT invent a hop.
+When `ipHeaderStrategy` is `RightmostUntrusted`, the plugin SHALL take the hop chain from this plugin's client-address owner (`clientHops` / `rightmostChain` in `pkg/geoblock/ip.go`). That chain SHALL keep hop order and repeated addresses. The plugin MUST NOT rebuild the chain from `GetRemoteIPs` (first-occurrence dedup). The plugin MUST NOT copy Traefik `ipStrategy.excludedIPs`. An empty chain SHALL use the existing empty-hop path (`banIfError`). The plugin MUST NOT invent a hop.
 
 The plugin SHALL walk that chain from the right and evaluate exactly the first hop that is not in `trustedProxies`.
 

@@ -11,7 +11,7 @@ Behind a load balancer or a CDN, the address that connects to Traefik is not the
 
 ## Where the address is read
 
-`ipHeaders` cannot be empty (except `mode: disabled`, which skips this check). Header order matters: headers are read in list order; within a header, IPs are left-to-right (leftmost is usually the original client). Duplicates are dropped, first occurrence kept.
+`ipHeaders` cannot be empty (except `mode: disabled`, which skips this check). Header order matters: headers are read in list order; within a header, IPs are left-to-right (leftmost is usually the original client). A port after the address is removed.
 
 `remoteAddress` is a synthetic name for `req.RemoteAddr` (the direct connection). Use it when you also need the hop that connected to Traefik:
 
@@ -55,7 +55,7 @@ trustedProxies:
 
 Each proxy in front of Traefik must overwrite or strip every configured forwarding header it does not set. Otherwise a client that can get an earlier header through (for example `CF-Connecting-IP` through a load balancer that only sets `X-Forwarded-For`) picks the header. Binding each header to the proxies allowed to set it is not implemented.
 
-When every hop is a trusted proxy (a load balancer health check, an internal call from inside the proxy chain), the leftmost hop, where the request started, is evaluated. A private load balancer address therefore follows `allowPrivate`; to allow it with `allowPrivate: false`, add it to `allowedIPBlocks`. Only a request with no hop at all goes to the `banIfError` path.
+When every hop is a trusted proxy (a load balancer health check, an internal call from inside the proxy chain), the leftmost hop, where the request started, is evaluated. A private load balancer address therefore follows `allowPrivate`, and no CIDR list changes that. To let its health checks in with `allowPrivate: false`, use a [skip rule](blocking.md#skip-rules). Only a request with no hop at all goes to the `banIfError` path.
 
 When the evaluated hop is not an IP address (for example `CF-Connecting-IP: garbage`), `banIfError: true` blocks it; with `banIfError: false`, `defaultAllow` decides.
 
@@ -63,12 +63,12 @@ When the evaluated hop is not an IP address (for example `CF-Connecting-IP: garb
 
 `trustedProxies` is rejected with `CheckAll` / `CheckFirst` / `CheckFirstNonePrivate`. Empty `trustedProxies` with `RightmostUntrusted` is valid: the rightmost hop (often the direct peer) is the client.
 
-Traefik entrypoint `forwardedHeaders.trustedIPs` runs before this plugin. When the TCP peer is not in that list and `insecure` is false, Traefik deletes managed `X-Forwarded-*` / `X-Real-Ip` and then fills empties: `X-Forwarded-For` is empty at middleware time, `X-Real-Ip` is the TCP peer, and `req.RemoteAddr` is still the TCP peer. Listing `remoteAddress` last still gives this plugin a hop to evaluate. This product's compose sets `forwardedHeaders.insecure=true`, so it does not show that delete path.
+Traefik entrypoint `forwardedHeaders.trustedIPs` runs before this plugin. When the TCP peer is not in that list and `insecure` is false, Traefik deletes managed `X-Forwarded-*` / `X-Real-Ip` and then fills empties: `X-Forwarded-For` is empty at middleware time, `X-Real-Ip` is the TCP peer, and `req.RemoteAddr` is still the TCP peer. Listing `remoteAddress` last still gives this plugin a hop to evaluate.
 
 ## Several addresses in one request
 
-Country allow/block uses the single `countryHeader` value (first public country written). `CheckAll` still applies CIDR and private rules to every selected IP. To choose which hop’s country is written, use `CheckFirst` / `CheckFirstNonePrivate`. To deny a later hop by address, use `blockedIPBlocks`, or omit that hop from `ipHeaders`.
+Country allow/block uses the single `countryHeader` value (first public country written). `CheckAll` still applies CIDR and private rules to every selected IP. To choose which hop’s country is written, use another strategy. To deny a later hop by address, use `blockedIPBlocks`, or omit that hop from `ipHeaders`.
 
 **Every selected hop can deny.** An earlier allowed hop does not vouch for the ones after it; `pass:{reason}` names the first *allowing* hop. If a forwarding proxy leaves its own private address in the chain, set `allowPrivate: true` or use `CheckFirstNonePrivate` — `allowedIPBlocks` cannot allow a private hop, because private, IPv6 ULA, and loopback addresses answer to `allowPrivate` before the CIDR lists are consulted. CGNAT (`100.64/10`), link-local, and benchmark IPs are not `PRIVATE`; they enrich as `XX`.
 
-On lookup modes, `countryHeader` starts as `PRIVATE` and is overwritten by the first real country. An IP header value the plugin cannot parse enriches as `XX`, never as itself — the header only ever carries an ISO country, `PRIVATE` or `XX`. A public IP for which no enabled source returns a country is `XX`, so it reaches the country rules and `defaultAllow` rather than `allowPrivate`. `XX` is ISO 3166-1 user-assigned and may be listed in `allowedCountries` / `blockedCountries`. An IP2Location `bin` miss (`country_short` `-`) is empty at merge, so a later catalog source may fill country and a BIN-only miss still writes `XX`.
+On lookup modes, `countryHeader` starts as `PRIVATE` and is overwritten by the first real country. An IP header value the plugin cannot parse enriches as `XX`, never as itself. The header only ever carries an ISO country, `PRIVATE`, `XX`, or `null` when the request goes over [`http.maxIPsPerRequest`](http-lookups.md). It also stays `PRIVATE` when the request has no address to read. A public IP for which no enabled source returns a country is `XX`, so it reaches the country rules and `defaultAllow` rather than `allowPrivate`. `XX` is ISO 3166-1 user-assigned and may be listed in `allowedCountries` / `blockedCountries`. An IP2Location `bin` miss (`country_short` `-`) is empty at merge, so a later catalog source may fill country and a BIN-only miss still writes `XX`.

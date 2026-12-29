@@ -5,7 +5,7 @@
 No database file at hand, or a field only a service has? Ask an HTTP service for each address, on its own or next to a local database.
 
 > [!NOTE]
-> This comes with the release after v1.2.5. With v1.2.5 or earlier, build the plugin from `master`.
+> Available from v1.3.0-beta.1.
 
 `databaseType: http` asks an HTTP service for each client IP instead of reading a local file.
 
@@ -24,10 +24,10 @@ databaseSources:
 | --- | --- |
 | `url` | `http` or `https` address. `{ip}` is replaced by the client IP and is required, in the path or the query. |
 | `headers` | Sent with every request, for example `Authorization` |
-| `fields` | Dotted JSON path to field (`location.country.code: country`, `subdivisions.0.name: region`). For a plain-text response use `$body: country` (`$$body` in Docker Compose labels). Docker labels split keys at dots, so nested paths need YAML configuration. |
+| `fields` | Dotted JSON path to field (`location.country.code: country`, `subdivisions.0.name: region`). For a plain-text response use `$body: country` (`$$body` in Docker Compose labels), as the only entry. Docker labels split keys at dots, so nested paths need YAML configuration. |
 | `http.timeout` | Limit for each request, as a duration. Default `750ms`. |
-| `http.maxIPsPerRequest` | A client request with more public IPs to evaluate than this is blocked without calling the service. Default `10`. Private and loopback IPs do not count; IPs in `allowedIPBlocks` do. With several `http` rows, the lowest value applies. |
-| `http.cacheTTL` | How long an answer is reused, as a duration. Default `24h`. `0` turns the cache off. |
+| `http.maxIPsPerRequest` | A client request with more public IPs to evaluate than this is blocked without calling the service. Default `10`. Private and loopback IPs do not count; IPs in `allowedIPBlocks` do. With several `http` rows, the lowest value applies. It has no effect with `CheckFirst` or `RightmostUntrusted`, which look up one IP. |
+| `http.cacheTTL` | How long an answer is reused, as a duration. Default `24h`, minimum `1s`. `0` turns the cache off. |
 | `http.cacheMaxEntries` | IPs kept in memory; the least recently used is dropped first. Default `10000`. Failures are counted apart, with the same limit. |
 | `http.redis.address` | `host:port` of an optional Redis or Valkey, shared by your Traefik instances. See [Cache](#cache). |
 | `http.redis.username`, `http.redis.password`, `http.redis.database`, `http.redis.tls` | Optional. `tls: true` checks the certificate against the system roots. |

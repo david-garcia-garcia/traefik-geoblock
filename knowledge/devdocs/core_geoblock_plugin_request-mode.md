@@ -70,7 +70,7 @@ for header, expectedValue := range p.bypassHeaders {
 
 - `pkg/geoblock/config.go` — `Mode`, `Prepare`, `foldCountryHeader`, `BypassHeaders`
 - `pkg/geoblock/plugin.go` — `NewCore`, `enrich`, `blockFromHeader`, `decide`, `blockSkipReason`
-- `pkg/geoblock/plugin_mode_test.go` — mode, header, and PRIVATE cases
+- `pkg/geoblock/zzz_plugin_mode_test.go` — mode, header, and PRIVATE cases
 
 ## Gotchas
 

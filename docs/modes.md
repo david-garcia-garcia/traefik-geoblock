@@ -19,6 +19,9 @@ Set `mode` to choose lookup, block, or both. Empty `mode` is `enrichandblock`. `
 
 To share one database and token across routes, put `mode: enrich` on a shared middleware and `mode: block` (country lists only) on each route. **Chain enrich before block.** If `block` runs first, `countryHeader` is missing and `banIfError` applies.
 
+> [!WARNING]
+> A `block` middleware trusts the `countryHeader` it finds. Without an `enrich` middleware before it, a visitor can send that header and choose their country.
+
 ```yaml
 http:
   middlewares:

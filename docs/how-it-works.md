@@ -19,7 +19,7 @@ Two consequences are worth remembering:
 4. `enrich` (no block) → pass through
 5. Skip blocking (enrichment already done): `ignoreVerbs`, then `includedPathsRegex` miss, then `excludedPathsRegex` match, then `bypassHeaders`
 6. More public client IPs than `http.maxIPsPerRequest` (`enrichandblock` with an `http` source and `CheckAll` or `CheckFirstNonePrivate`) → `block:too_many_ips`
-7. Lookup failed and `banIfError` → `block:error`
+7. Lookup failed, no client IP, or no country header, and `banIfError` → `block:error`
 8. `block` / `enrichandblock` → private and CIDR per selected IP, then country from `countryHeader`
 9. `defaultAllow` if no country rule matched
 
