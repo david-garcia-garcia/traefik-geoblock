@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbsource"
 )
@@ -103,6 +104,71 @@ func TestBIN_OpenInPlaceAfterUpdate(t *testing.T) {
 	if _, err := os.Stat(dated); err != nil {
 		t.Fatalf("stored file is gone after Close: %v", err)
 	}
+}
+
+// TestBIN_OpenInPlaceRotatesDownloadedFile replaces one stored BIN with a newer download
+// through the keep-current loop.
+func TestBIN_OpenInPlaceRotatesDownloadedFile(t *testing.T) {
+	body, err := os.ReadFile(testBIN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tempDir := isolateTempDir(t)
+	dir := t.TempDir()
+	// Old enough for the loop to GET a newer one.
+	replaced := writeDatedTestBIN(t, dir, "20200101")
+	rawURL, held, release := holdDownload(t, body, "/db.BIN")
+	w, err := newBIN(BINConfig{
+		Dir: dir,
+		Source: dbsource.Config{
+			Key:          "paid",
+			DatabaseType: dbsource.TypeBIN,
+			URL:          rawURL,
+			Archive:      dbsource.ArchiveNone,
+		},
+		OpenInPlace: true,
+	}, testLogger())
+	if err != nil {
+		t.Fatalf("newBIN: %v", err)
+	}
+	t.Cleanup(w.Close)
+	// Runs before Close, which waits for the GET.
+	t.Cleanup(release)
+	waitHeld(t, held)
+	requireLiveInPlace(t, w, replaced, tempDir)
+	replacedHandle := w.db
+
+	release()
+	// Joins the loop once the GET it is in has been published.
+	w.life.sleep()
+	latest, err := dbsource.Latest(dir, "paid", dbsource.TypeBIN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if latest == replaced {
+		t.Fatal("no newer file was stored")
+	}
+	requireLiveInPlace(t, w, latest, tempDir)
+
+	// A lookup that already took the replaced handle still gets its answer.
+	rec, err := replacedHandle.Get_all("8.8.8.8")
+	if err != nil || rec.Country_short != "US" {
+		t.Fatalf("lookup on the replaced handle: country=%q err=%v", rec.Country_short, err)
+	}
+	if _, err := os.Stat(replaced); err != nil {
+		t.Fatalf("the swap removed the replaced stored file: %v", err)
+	}
+
+	// The operator may delete the replaced file. Windows allows it once readGrace has
+	// passed and its handle is closed.
+	deadline := time.Now().Add(readGrace + 5*time.Second)
+	for err = os.Remove(replaced); err != nil && time.Now().Before(deadline); err = os.Remove(replaced) {
+		time.Sleep(100 * time.Millisecond)
+	}
+	if err != nil {
+		t.Fatalf("replaced file is still held: %v", err)
+	}
+	requireLiveInPlace(t, w, latest, tempDir)
 }
 
 func TestBIN_OpenInPlaceUnreadableDatedUsesBundledFile(t *testing.T) {
