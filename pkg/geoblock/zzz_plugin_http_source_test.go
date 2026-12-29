@@ -58,7 +58,7 @@ func TestHTTPSource_InPlugin(t *testing.T) {
 			rowURL, calls := newGeoService(t, tt.status, tt.body)
 			sources := map[string]DatabaseSource{
 				DefaultIP2LocationCatalogKey: {Enabled: boolPtr(false)},
-				"api": httpRow(rowURL, tt.priority),
+				"api":                        httpRow(rowURL, tt.priority),
 			}
 			if tt.localSource {
 				sources = seedCatalog(dbFilePath)
