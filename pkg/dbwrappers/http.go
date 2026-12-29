@@ -65,8 +65,9 @@ func ValidateHTTP(cfg HTTPConfig, fields FieldMap) error {
 	if strings.Contains(parsed.Host, httpIPPlaceholder) {
 		return fmt.Errorf("url must not have %s in the host", httpIPPlaceholder)
 	}
-	if !strings.Contains(cfg.URL, httpIPPlaceholder) {
-		return fmt.Errorf("url must contain %s", httpIPPlaceholder)
+	// Only the path and the query reach the service; a fragment is never sent.
+	if !strings.Contains(parsed.Path, httpIPPlaceholder) && !strings.Contains(parsed.RawQuery, httpIPPlaceholder) {
+		return fmt.Errorf("url must contain %s in the path or query", httpIPPlaceholder)
 	}
 	if _, ok := fields[httpBodyPath]; ok && len(fields) > 1 {
 		return fmt.Errorf("fields path %s cannot be combined with other paths", httpBodyPath)
@@ -102,7 +103,7 @@ func (s *HTTPSource) LookupRecord(ip string, fields FieldMap) (dbprovider.Record
 		return dbprovider.Record{}, fmt.Errorf("unable to parse IP address")
 	}
 	// No service knows these, and they describe the operator's network.
-	if !ipAddr.IsGlobalUnicast() || ipAddr.IsPrivate() {
+	if !ipAddr.IsGlobalUnicast() || ipAddr.IsPrivate() || isCarrierNAT(ipAddr) {
 		return dbprovider.Record{}, nil
 	}
 	rec, err := s.lookup(ipAddr, fields)
@@ -111,6 +112,12 @@ func (s *HTTPSource) LookupRecord(ip string, fields FieldMap) (dbprovider.Record
 		return dbprovider.Record{}, fmt.Errorf("http source %s: %w", s.cfg.Key, err)
 	}
 	return rec, nil
+}
+
+// isCarrierNAT reports whether ipAddr is in 100.64.0.0/10, shared address space (RFC 6598).
+func isCarrierNAT(ipAddr net.IP) bool {
+	ipv4 := ipAddr.To4()
+	return ipv4 != nil && ipv4[0] == 100 && ipv4[1]&0xc0 == 64
 }
 
 // lookup sends the request and maps the response.
@@ -140,14 +147,25 @@ func (s *HTTPSource) get(ipAddr net.IP) ([]byte, error) {
 		return nil, fmt.Errorf("request could not be built")
 	}
 	for name, value := range s.cfg.Headers {
+		// net/http sends req.Host and ignores a Host entry in the header map.
+		if strings.EqualFold(name, "Host") {
+			req.Host = value
+			continue
+		}
 		req.Header.Set(name, value)
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
+		// net/http quotes a Location it cannot parse, and that value may echo the request URL.
+		if strings.Contains(err.Error(), "Location header") {
+			return nil, fmt.Errorf("service answered an invalid redirect")
+		}
 		return nil, fmt.Errorf("request failed: %w", withoutRequestURL(err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		// The connection is reused only when the body was read to its end.
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, httpMaxBodyBytes))
 		return nil, fmt.Errorf("service answered status %d", resp.StatusCode)
 	}
 	// One byte over the cap tells a full body from a cut one.

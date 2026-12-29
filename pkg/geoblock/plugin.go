@@ -268,8 +268,10 @@ func openCatalogSources(ctx context.Context, cfg *Config, ownerName string, enri
 				logger.Warn("http source maps no field this middleware uses; it is not queried", "key", key)
 				continue
 			}
-			if cfg.IPHeaderStrategy == IPHeaderStrategyCheckAll {
-				logger.Warn("http source with ipHeaderStrategy CheckAll sends one request per client IP listed in ipHeaders; prefer RightmostUntrusted", "key", key)
+			switch cfg.IPHeaderStrategy {
+			case IPHeaderStrategyCheckAll, IPHeaderStrategyCheckFirstNonePrivate:
+				logger.Warn("http source with this ipHeaderStrategy may send one request per client IP listed in ipHeaders; prefer RightmostUntrusted",
+					"key", key, "ipHeaderStrategy", cfg.IPHeaderStrategy)
 			}
 		}
 		lookup, err := openCatalogRow(ctx, cfg, key, ownerName, logger)

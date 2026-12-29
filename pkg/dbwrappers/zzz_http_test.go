@@ -3,9 +3,11 @@ package dbwrappers
 import (
 	"bytes"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -116,11 +118,47 @@ func TestHTTPSource_InternalAddressesAreNotSent(t *testing.T) {
 	source := newTestHTTPSource(t, func(http.ResponseWriter, *http.Request) {
 		t.Error("the service was called")
 	})
-	for _, ip := range []string{"10.0.0.1", "127.0.0.1", "169.254.1.1", "fe80::1", "fc00::1", "0.0.0.0", "224.0.0.1"} {
+	for _, ip := range []string{"10.0.0.1", "127.0.0.1", "169.254.1.1", "fe80::1", "fc00::1", "0.0.0.0", "224.0.0.1", "100.64.1.1"} {
 		got, err := source.LookupRecord(ip, FieldMap{"$body": {Key: dbprovider.MetaCountry}})
 		if err != nil || got != (dbprovider.Record{}) {
 			t.Errorf("%s: got %+v, %v", ip, got, err)
 		}
+	}
+}
+
+func TestHTTPSource_SendsHostHeader(t *testing.T) {
+	var host string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, req *http.Request) { host = req.Host }))
+	defer srv.Close()
+	source := NewHTTPSource(HTTPConfig{
+		URL: srv.URL + "/{ip}", Headers: map[string]string{"host": "geo.example"}, Timeout: time.Second,
+	}, nil)
+	if _, err := source.LookupRecord("8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err != nil {
+		t.Fatal(err)
+	}
+	if host != "geo.example" {
+		t.Errorf("host: got %q", host)
+	}
+}
+
+func TestHTTPSource_FailedLookupsReuseTheConnection(t *testing.T) {
+	var opened int32
+	srv := httptest.NewUnstartedServer(respondWith(http.StatusNotFound, "no"))
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			atomic.AddInt32(&opened, 1)
+		}
+	}
+	srv.Start()
+	defer srv.Close()
+	source := NewHTTPSource(HTTPConfig{URL: srv.URL + "/{ip}", Timeout: time.Second}, nil)
+	for i := 0; i < 5; i++ {
+		if _, err := source.LookupRecord("8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err == nil {
+			t.Fatal("expected an error")
+		}
+	}
+	if got := atomic.LoadInt32(&opened); got != 1 {
+		t.Errorf("connections opened: got %d want 1", got)
 	}
 }
 
@@ -134,6 +172,17 @@ func TestHTTPSource_DoesNotFollowRedirects(t *testing.T) {
 	})
 	if _, err := source.LookupRecord("8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}}); err == nil {
 		t.Fatal("expected an error")
+	}
+}
+
+func TestHTTPSource_InvalidRedirectOmitsLocation(t *testing.T) {
+	source := newTestHTTPSource(t, func(rw http.ResponseWriter, _ *http.Request) {
+		rw.Header().Set("Location", "http://%zz/?token=secret")
+		rw.WriteHeader(http.StatusFound)
+	})
+	_, err := source.LookupRecord("8.8.8.8", FieldMap{"$body": {Key: dbprovider.MetaCountry}})
+	if err == nil || strings.Contains(err.Error(), "secret") {
+		t.Errorf("got %v", err)
 	}
 }
 
@@ -173,6 +222,7 @@ func TestValidateHTTP(t *testing.T) {
 		{"query", "http://geo.example/?ip={ip}", country, true},
 		{"empty", "", country, false},
 		{"no placeholder", "https://geo.example/", country, false},
+		{"placeholder in fragment", "https://geo.example/lookup#{ip}", country, false},
 		{"placeholder in host", "https://{ip}/country", country, false},
 		{"placeholder in host and path", "https://{ip}.geo.example/{ip}", country, false},
 		{"other scheme", "file:///{ip}", country, false},

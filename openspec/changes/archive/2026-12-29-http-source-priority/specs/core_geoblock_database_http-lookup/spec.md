@@ -5,7 +5,7 @@ Defines how a catalog row with `databaseType` `http` looks an IP up in an HTTP s
 ## ADDED Requirements
 
 ### Requirement: HTTP row configuration
-An `http` row SHALL set `url` to an `http` or `https` URL that contains `{ip}` outside the host. It SHALL set `fields`. `http.timeout` SHALL be a positive duration and SHALL default to 750ms. `archive`, `path` or `defaultFile` on an `http` row, and `http.timeout` on a `bin` or `mmdb` row, SHALL fail plugin creation. An `http` row SHALL NOT start auto-update and SHALL NOT need `databaseAutoUpdateDir`.
+An `http` row SHALL set `url` to an `http` or `https` URL that contains `{ip}` in the path or query and not in the host. It SHALL set `fields`. `http.timeout` SHALL be a positive duration and SHALL default to 750ms. `archive`, `path` or `defaultFile` on an `http` row, and `http.timeout` on a `bin` or `mmdb` row, SHALL fail plugin creation. An `http` row SHALL NOT start auto-update and SHALL NOT need `databaseAutoUpdateDir`.
 
 #### Scenario: URL without the placeholder fails
 - **WHEN** an enabled `http` row sets `url` to `https://geo.example/lookup`
@@ -20,7 +20,7 @@ An `http` row SHALL set `url` to an `http` or `https` URL that contains `{ip}` o
 - **THEN** plugin creation fails
 
 ### Requirement: One bounded GET per lookup
-A lookup SHALL send one GET with `{ip}` replaced by the normalized client IP and with the row `headers`. It SHALL end within `http.timeout`. It SHALL NOT follow redirects. An IP that is not global unicast, or is private, SHALL return an empty Record without a request.
+A lookup SHALL send one GET with `{ip}` replaced by the normalized client IP and with the row `headers`. It SHALL end within `http.timeout`. It SHALL NOT follow redirects. An IP that is not global unicast, is private, or is in shared address space (`100.64.0.0/10`) SHALL return an empty Record without a request.
 
 #### Scenario: Request carries IP and headers
 - **WHEN** the row `url` is `https://geo.example/{ip}` with header `Authorization: Bearer k` and the client IP is `8.8.8.8`

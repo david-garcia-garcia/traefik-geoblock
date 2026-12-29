@@ -6,3 +6,4 @@
 - updated knowledge/devdocs/core_geoblock_database_wrapper.md
 - updated knowledge/devdocs/core_geoblock_database_source.md
 - updated knowledge/devdocs/core_geoblock_test-harness.md
+- created knowledge/debt/2026-12-29-http-source-hop-fanout.md

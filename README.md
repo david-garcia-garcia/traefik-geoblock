@@ -310,7 +310,7 @@ databaseSources:
 
 | Setting | Role |
 | --- | --- |
-| `url` | `http` or `https` address. `{ip}` is replaced by the client IP and is required. |
+| `url` | `http` or `https` address. `{ip}` is replaced by the client IP and is required, in the path or the query. |
 | `headers` | Sent with every request, for example `Authorization` |
 | `fields` | Dotted JSON path to field (`location.country.code: country`, `subdivisions.0.name: region`). For a plain-text response use `$body: country` (`$$body` in Docker Compose labels). Docker labels split keys at dots, so nested paths need YAML configuration. |
 | `http.timeout` | Limit for each request, as a duration. Default `750ms`. |
@@ -339,9 +339,9 @@ Before you enable one:
 
 - **There is no cache yet.** The service is called on every request that needs it, so its latency is added to the request and its quota is spent. It is not called when earlier sources already filled every field you use.
 - **It also runs for traffic that is never blocked** (`ignoreVerbs`, excluded paths, `bypassHeaders`, allowed CIDRs), because enrichment comes first.
-- **A failure follows `banIfError`** when no other source knows the country. With the default `true`, clients are blocked while the service is down. A failure is a timeout, a status other than 200, or a country that is not a two-letter code. Redirects are not followed.
-- **Use `ipHeaderStrategy: RightmostUntrusted`.** With `CheckAll`, a client can list many addresses in `X-Forwarded-For` and each one becomes a call.
-- **Client IPs are sent to that service.** Private and other non-public addresses are not. Prefer `https`, and check the provider's terms.
+- **A failure follows `banIfError`** when no other source knows the country. With the default `true`, clients are blocked while the service is down. A failure is a connection error, a timeout, a status other than 200, a body that is not JSON (unless you use `$body`) or is over 64 KiB, or a country that is not a two-letter code. Redirects are not followed.
+- **Use `ipHeaderStrategy: RightmostUntrusted`.** With `CheckAll`, a client can list many addresses in `X-Forwarded-For` and each one becomes a call, one after another. `CheckFirstNonePrivate` does the same while the service is failing.
+- **Client IPs are sent to that service.** Private, loopback, link-local, multicast and carrier-grade NAT (`100.64.0.0/10`) addresses are not. Prefer `https`, and check the provider's terms.
 
 ### `fieldsPreconfigured`
 

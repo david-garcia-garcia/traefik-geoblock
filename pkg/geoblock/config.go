@@ -441,7 +441,10 @@ func enabledURLNeedsDir(cfg *Config) bool {
 func validateDatabaseSources(cfg *Config) error {
 	for name, entry := range cfg.DatabaseSources {
 		if sourceType(entry) == dbwrappers.TypeHTTP {
-			// A disabled http row may be incomplete; an enabled one is checked below.
+			if entry.Archive != "" || entry.Path != "" || entry.DefaultFile != "" {
+				return fmt.Errorf("databaseSources.%s: archive, path and defaultFile are not valid with databaseType %s", name, dbwrappers.TypeHTTP)
+			}
+			// The rest is checked below, once the row is enabled.
 			continue
 		}
 		if entry.HTTP.Timeout != "" {
@@ -488,11 +491,8 @@ func validateDatabaseSources(cfg *Config) error {
 	return nil
 }
 
-// validateHTTPSource rejects file settings on an http row, then checks its URL, timeout, and paths.
+// validateHTTPSource checks the URL, timeout, and paths of an enabled http row.
 func validateHTTPSource(entry DatabaseSource, fields dbwrappers.FieldMap) error {
-	if entry.Archive != "" || entry.Path != "" || entry.DefaultFile != "" {
-		return fmt.Errorf("archive, path and defaultFile are not valid with databaseType %s", dbwrappers.TypeHTTP)
-	}
 	httpCfg, err := httpSourceConfig("", entry)
 	if err != nil {
 		return err

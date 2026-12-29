@@ -21,6 +21,7 @@ Out: caching, coalescing, circuit breaking (debt notes), vendor presets for http
 
 - `core_geoblock_database_source-catalog`: `http` format, `priority`, merge order and http skip/failure rules.
 - `core_geoblock_database_lookup`: an http row opens as an HTTP source.
+- `core_geoblock_database_url-download`: its rules cover `bin` and `mmdb` rows only.
 
 ## Impact
 

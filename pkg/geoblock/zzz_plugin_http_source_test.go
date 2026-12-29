@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // intPtr is a *int for catalog Priority literals.
@@ -104,6 +105,44 @@ func TestHTTPSource_InPlugin(t *testing.T) {
 	}
 }
 
+// TestHTTPSource_RowSettingsReachTheRequest proves headers and http.timeout go from the row to the lookup.
+func TestHTTPSource_RowSettingsReachTheRequest(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, req *http.Request) {
+		if req.URL.Path == "/slow/8.8.8.8" {
+			// Longer than the row timeout, shorter than the default one.
+			time.Sleep(400 * time.Millisecond)
+		}
+		if req.Header.Get("Authorization") != "Bearer k" {
+			rw.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_, _ = rw.Write([]byte(`{"country":"ES"}`))
+	}))
+	defer srv.Close()
+	for path, wantErr := range map[string]bool{"/fast/{ip}": false, "/slow/{ip}": true} {
+		row := httpRow(srv.URL+path, nil)
+		row.Headers = map[string]string{"Authorization": "Bearer k"}
+		if wantErr {
+			row.HTTP.Timeout = "50ms"
+		}
+		plugin, err := newTestPlugin(holdCtx(t), &Config{
+			DisallowedStatusCode: http.StatusForbidden,
+			IPHeaders:            []string{"x-real-ip"},
+			IPHeaderStrategy:     IPHeaderStrategyCheckFirst,
+			DatabaseSources: map[string]DatabaseSource{
+				DefaultIP2LocationCatalogKey: {Enabled: boolPtr(false)},
+				"api":                        row,
+			},
+		}, pluginName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := plugin.Lookup("8.8.8.8"); (err != nil) != wantErr {
+			t.Errorf("%s: err = %v, want error %v", path, err, wantErr)
+		}
+	}
+}
+
 func TestPrepare_HTTPRow(t *testing.T) {
 	valid := func() DatabaseSource { return httpRow("https://geo.example/{ip}", nil) }
 	tests := []struct {
@@ -118,6 +157,8 @@ func TestPrepare_HTTPRow(t *testing.T) {
 		{"timeout is zero", func(row *DatabaseSource) { row.HTTP.Timeout = "0s" }, "http.timeout"},
 		{"archive", func(row *DatabaseSource) { row.Archive = "zip" }, "archive"},
 		{"path", func(row *DatabaseSource) { row.Path = "/data/x" }, "path"},
+		{"defaultFile", func(row *DatabaseSource) { row.DefaultFile = "x.mmdb" }, "defaultFile"},
+		{"archive on a disabled row", func(row *DatabaseSource) { row.Archive = "zip"; row.Enabled = boolPtr(false) }, "archive"},
 		{"no fields", func(row *DatabaseSource) { row.Fields = nil }, "fields"},
 		{"file preset", func(row *DatabaseSource) { row.Fields = nil; row.FieldsPreconfigured = "ipinfo_lite" }, "ipinfo_lite"},
 		{"http block on a file row", func(row *DatabaseSource) {
