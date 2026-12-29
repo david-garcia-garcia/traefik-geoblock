@@ -12,5 +12,5 @@ localTests: none
 requirement: requirement.md
 comments: none
 explore: explore.md
-change: none
+change: bin-local-copy-knob
 pr: { id: 117, url: https://github.com/david-garcia-garcia/traefik-geoblock/pull/117 }
