@@ -15,3 +15,5 @@ A client can hold one request for the number of IPs times `http.timeout`, and sp
 
 ## Context
 `Plugin.enrich` in `pkg/geoblock/plugin.go`. After the first public country is written, later lookups only contribute their failure, so skipping them there is one option. The memory cache does not solve it: the client can list different IPs.
+
+Prior art: PascalMinder/GeoBlock denies a request that lists more than 10 addresses in `X-Forwarded-For` and `X-Real-IP` together, before any lookup (its PR 126).
