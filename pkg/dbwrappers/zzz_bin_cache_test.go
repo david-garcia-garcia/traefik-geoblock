@@ -130,11 +130,11 @@ func TestOpenCachedBIN_SharedBySameFieldsAndSize(t *testing.T) {
 	ctx := holdCtx(t)
 	lite := mustFields(t, PresetIP2LocationLite)
 	c := openCachedBIN(t, ctx, lite, 10)
-	if openCachedBIN(t, ctx, lite, 10).entries != c.entries {
+	if openCachedBIN(t, ctx, lite, 10) != c {
 		t.Fatal("same fields and size got another cache")
 	}
 	size := openCachedBIN(t, ctx, lite, 20)
-	if size.entries == c.entries {
+	if size == c {
 		t.Fatal("another size shares the cache")
 	}
 	fields := openCachedBIN(t, ctx, FieldMap{"country_long": {Key: dbprovider.MetaCountryName}}, 10)
@@ -143,6 +143,16 @@ func TestOpenCachedBIN_SharedBySameFieldsAndSize(t *testing.T) {
 	}
 	requireCountry(t, c, "8.8.8.8", "US")
 	requireCountry(t, fields, "8.8.8.8", "")
+}
+
+// eventually waits for what happens some time after the grace of the table.
+func eventually(t *testing.T, what string, done func() bool) {
+	t.Helper()
+	for deadline := time.Now().Add(5 * time.Second); !done(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("timeout: %s", what)
+		}
+	}
 }
 
 // A reload may change the size while other middlewares keep the BIN open.
@@ -154,36 +164,37 @@ func TestOpenCachedBIN_UnusedCacheLeavesBeforeItsBIN(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	old := openCachedBIN(t, ctx, lite, 10)
 	cancel()
-
-	deadline := time.Now().Add(5 * time.Second)
-	for {
-		// Each probe that still finds the old cache lets go of it at once.
-		probeCtx, probeDone := context.WithCancel(context.Background())
-		probe := openCachedBIN(t, probeCtx, lite, 10)
-		probeDone()
-		if probe.bin != kept.bin {
-			t.Fatal("the BIN was opened again")
-		}
-		if probe.entries != old.entries {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("the unused cache is still in the table")
-		}
+	eventually(t, "the unused cache leaves", func() bool {
 		time.Sleep(100 * time.Millisecond)
+		// A probe that still finds the old cache lets go of it at once.
+		probeCtx, probeDone := context.WithCancel(context.Background())
+		defer probeDone()
+		return openCachedBIN(t, probeCtx, lite, 10) != old
+	})
+	if kept.bin != old.bin || kept.bin.closed.Load() {
+		t.Fatal("the BIN did not stay open")
 	}
 	requireCountry(t, kept, "8.8.8.8", "US")
 }
 
-// The LRU may outlive its BIN: the next BIN must not get answers of the closed one.
-func TestCachedBIN_CacheOutlivesBIN(t *testing.T) {
-	first := openTestBIN(t, testBIN)
-	c := testCache(t, first, PresetIP2LocationLite, 10)
-	requireCountry(t, c, "8.8.8.8", "US")
-	markCached(t, c, "8.8.8.8")
-	first.Close()
-	next := &CachedBIN{bin: openTestBIN(t, testBIN), fields: c.fields, entries: c.entries}
-	requireCountry(t, next, "8.8.8.8", "US")
+func TestOpenCachedBIN_HoldsItsBIN(t *testing.T) {
+	ResetWith(20 * time.Millisecond)
+	t.Cleanup(func() { ResetWith(reclaim.DefaultGrace) })
+	lite := mustFields(t, PresetIP2LocationLite)
+	creator, creatorGone := context.WithCancel(context.Background())
+	c := openCachedBIN(t, creator, lite, 10)
+	last, lastGone := context.WithCancel(context.Background())
+	defer lastGone()
+	if openCachedBIN(t, last, lite, 10) != c {
+		t.Fatal("got another cache")
+	}
+	creatorGone()
+	time.Sleep(200 * time.Millisecond)
+	if c.bin.closed.Load() {
+		t.Fatal("the BIN closed with the middleware that created the cache")
+	}
+	lastGone()
+	eventually(t, "the BIN closes after its cache", c.bin.closed.Load)
 }
 
 func TestCachedBIN_Concurrent(t *testing.T) {
