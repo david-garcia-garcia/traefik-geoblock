@@ -228,6 +228,8 @@ def report(results: dict) -> None:
 
 
 def main() -> None:
+    # The tables have arrows, which a redirected output on Windows cannot encode by default
+    sys.stdout.reconfigure(encoding="utf-8")
     options = sys.argv[1:]
     if options == ["--report"]:
         report(json.loads(RESULTS.read_text(encoding="utf-8")))
