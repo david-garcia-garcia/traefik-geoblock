@@ -67,13 +67,13 @@ func TestOpenBIN_LookupAndSingleton(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
 	cfg := BINConfig{Source: dbsource.Config{Path: testBIN}}
-	a, err := OpenBIN(holdCtx(t), cfg, testLogger())
+	a, err := openBINFile(holdCtx(t), cfg, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
-	b, err := OpenBIN(holdCtx(t), cfg, testLogger())
+	b, err := openBINFile(holdCtx(t), cfg, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN 2: %v", err)
+		t.Fatalf("openBINFile 2: %v", err)
 	}
 	if a != b {
 		t.Fatal("expected singleton")
@@ -90,7 +90,7 @@ func TestOpenBIN_LookupAndSingleton(t *testing.T) {
 func TestOpenBIN_AllowMissing(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
-	w, err := OpenBIN(holdCtx(t), BINConfig{AllowMissing: true}, testLogger())
+	w, err := openBINFile(holdCtx(t), BINConfig{AllowMissing: true}, testLogger())
 	if err != nil {
 		t.Fatalf("AllowMissing: %v", err)
 	}
@@ -108,7 +108,7 @@ func TestOpenBIN_URLMissingDefaultFileStarts(t *testing.T) {
 	t.Cleanup(srv.Close)
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	w, err := OpenBIN(holdCtx(t), BINConfig{
+	w, err := openBINFile(holdCtx(t), BINConfig{
 		AllowMissing:    true,
 		DefaultFileName: "IP2LOCATION-LITE-DB1.IPV6.BIN",
 		Source: dbsource.Config{
@@ -136,7 +136,7 @@ func TestOpenBIN_MissingDefaultFileNoURLFails(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
 	t.Setenv(fileutils.PluginPathEnv, t.TempDir())
-	_, err := OpenBIN(holdCtx(t), BINConfig{
+	_, err := openBINFile(holdCtx(t), BINConfig{
 		DefaultFileName: "IP2LOCATION-LITE-DB1.IPV6.BIN",
 		Source: dbsource.Config{
 			Key:             "lite",
@@ -163,7 +163,7 @@ func TestOpenBIN_DatedWonBundledMissIsDebug(t *testing.T) {
 	t.Setenv(fileutils.PluginPathEnv, t.TempDir())
 	var buf bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	w, err := OpenBIN(holdCtx(t), BINConfig{
+	w, err := openBINFile(holdCtx(t), BINConfig{
 		Dir:             dir,
 		DefaultFileName: "IP2LOCATION-LITE-DB1.IPV6.BIN",
 		Source: dbsource.Config{
@@ -210,7 +210,7 @@ func TestOpenBIN_EnvFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("TRAEFIK_PLUGIN_GEOBLOCK_PATH", envDir)
-	w, err := OpenBIN(holdCtx(t), BINConfig{
+	w, err := openBINFile(holdCtx(t), BINConfig{
 		Source:          dbsource.Config{Path: "/nonexistent/bad.bin"},
 		DefaultFileName: "IP2LOCATION-LITE-DB1.IPV6.BIN",
 	}, testLogger())
@@ -269,7 +269,7 @@ func TestOpenBIN_InitLogsDatedCopy(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo})).
 		With("owner_plugin", "traefik-geoblock@kubernetescrd")
 
-	w, err := OpenBIN(holdCtx(t), BINConfig{
+	w, err := openBINFile(holdCtx(t), BINConfig{
 		Dir: dir,
 		Source: dbsource.Config{
 			Key:          "paid",
@@ -369,7 +369,7 @@ func TestOpenBIN_SeedFirstBeforeDatedCopy(t *testing.T) {
 	var buf testLogBuf
 	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
 
-	w, err := OpenBIN(holdCtx(t), BINConfig{
+	w, err := openBINFile(holdCtx(t), BINConfig{
 		Dir: dir,
 		Source: dbsource.Config{
 			Key:             "paid",
@@ -430,9 +430,9 @@ func TestOpenBIN_SeedFirstBeforeDatedCopy(t *testing.T) {
 func TestOpenBIN_HotSwap(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
-	w, err := OpenBIN(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
+	w, err := openBINFile(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	if err := w.life.hotSwap(testBIN, dbsource.TriggerPromote); err != nil {
 		t.Fatalf("hotSwap: %v", err)

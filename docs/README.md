@@ -33,6 +33,7 @@ Pick the page for what you want to do.
 | Page | What it covers |
 | --- | --- |
 | [Configuration reference](configuration.md) | Every setting and its default |
+| [Benchmarks](benchmarks.md) | What a lookup costs, compiled and with Yaegi, with and without cache |
 | [Decision reasons](decision-reasons.md) | What `pass:…` and `block:…` mean |
 
 ## Work on this site

@@ -74,3 +74,13 @@ func TestRecordCoordinates(t *testing.T) {
 		t.Errorf("MetaKeys order: %v", keys)
 	}
 }
+
+func TestRecord_CloneHasEveryKey(t *testing.T) {
+	var rec Record
+	for _, key := range MetaKeys() {
+		rec.Set(key, "value of "+key)
+	}
+	if got := rec.Clone(); got != rec {
+		t.Fatalf("Clone()=%+v, want %+v", got, rec)
+	}
+}

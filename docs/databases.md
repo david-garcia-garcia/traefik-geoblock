@@ -134,6 +134,25 @@ databaseSources:
 
 A file in `path` and the bundled files are always opened where they are, and an `mmdb` database is loaded into memory, so `localCopy` is an error on any other type.
 
+## Lookup cache
+
+`cacheMaxEntries` keeps the last lookups of a `bin` source in memory, by IP. It is off by default:
+
+```yaml
+databaseSources:
+  paid:
+    databaseType: bin
+    cacheMaxEntries: 100000
+    # path or url, fieldsPreconfigured, ...
+```
+
+- **Use it with Yaegi, when clients come back.** With the plugin compiled in Traefik it makes no difference that you can notice. See the [benchmarks](benchmarks.md).
+- 100,000 entries take about 35 to 45 MB with the plugin compiled. When the cache is full, the IP not seen for longest leaves.
+- Middlewares that use the same source with the same fields and size share one cache.
+- A new version of the file starts from zero: nothing the old one said is used again.
+
+It is an error on any other type: an `mmdb` is already in memory, and an `http` source has [its own cache](http-lookups.md).
+
 ## Network access
 
 For automatic updates, allow outbound HTTPS to the vendor you configured:

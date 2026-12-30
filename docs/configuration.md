@@ -82,6 +82,7 @@ Each entry of `databaseSources`:
 | `path` | none | A file you provide. It is the fallback when there is no download yet. |
 | `defaultFile` | none | Name of a file bundled with the plugin. |
 | `localCopy` | `true` | `bin` only. `false` opens the download where it is stored, [without a temporary copy](databases.md#temporary-copy). |
+| `cacheMaxEntries` | `0` | `bin` only. Lookups to [keep in memory](databases.md#lookup-cache). `0` is no cache. |
 | `fieldsPreconfigured` | none | [Field map of a vendor package](fields-preconfigured.md). This or `fields` is required, not both. |
 | `fields` | none | The same [map, by hand](databases.md#fields). |
 | `priority` | `0` | [Higher is asked first](databases.md#source-priority). |

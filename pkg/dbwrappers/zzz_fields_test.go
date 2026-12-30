@@ -9,7 +9,7 @@ import (
 )
 
 // mustFields is the named vendor map or a fatal.
-func mustFields(t *testing.T, name string) FieldMap {
+func mustFields(t testing.TB, name string) FieldMap {
 	t.Helper()
 	_, fields, ok := Preset(name)
 	if !ok {

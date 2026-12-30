@@ -11,9 +11,9 @@ import (
 func TestBIN_LookupRecordVsHotSwap(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
-	w, err := OpenBIN(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
+	w, err := openBINFile(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	fields := mustFields(t, PresetIP2LocationLite)
 
@@ -72,9 +72,9 @@ func TestBIN_LookupRecordVsHotSwap(t *testing.T) {
 func TestBIN_LookupRecordVsClose(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
-	w, err := OpenBIN(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
+	w, err := openBINFile(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	fields := mustFields(t, PresetIP2LocationLite)
 

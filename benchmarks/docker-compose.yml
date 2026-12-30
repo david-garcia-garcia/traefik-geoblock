@@ -1,0 +1,62 @@
+# Started by run.py. Traefik loads the plugin in the same way as in a normal installation.
+name: geoblock-benchmark
+
+x-traefik: &traefik
+  image: traefik:v3.8.3
+  cpuset: ${TRAEFIK_CPUS:-0,1}
+  depends_on:
+    service: { condition: service_started }
+    databases: { condition: service_completed_successfully }
+  environment:
+    TRAEFIK_PLUGIN_GEOBLOCK_PATH: /plugins-local/src/github.com/david-garcia-garcia/traefik-geoblock
+  volumes:
+    - ../:/plugins-local/src/github.com/david-garcia-garcia/traefik-geoblock:ro
+    - ./middlewares.yml:/etc/traefik/dynamic.yml:ro
+    - databases:/data:ro
+
+services:
+  # The plugin is part of the binary
+  compiled:
+    <<: *traefik
+    image: geoblock-benchmark-compiled
+    build:
+      context: ..
+      dockerfile: benchmarks/compiled/Dockerfile
+    command:
+      - --log.level=${LOG_LEVEL:-ERROR}
+      - --entrypoints.web.address=:80
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+
+  yaegi-v2:
+    <<: *traefik
+    command:
+      - --log.level=${LOG_LEVEL:-ERROR}
+      - --entrypoints.web.address=:80
+      - --providers.file.filename=/etc/traefik/dynamic.yml
+      - --experimental.localplugins.geoblock.modulename=github.com/david-garcia-garcia/traefik-geoblock
+      - --experimental.localplugins.geoblock.settings.useunsafe=true
+      - --experimental.defaultruntimeversion=v2
+
+  service:
+    image: nginx:1.30.9-alpine
+    cpuset: ${SERVICE_CPUS:-2,3}
+    volumes:
+      - ./service.conf:/etc/nginx/nginx.conf:ro
+
+  client:
+    image: geoblock-benchmark-client
+    cpuset: ${CLIENT_CPUS:-4,5,6,7}
+    build: ./client
+    init: true
+
+  # Copies the BINs to a volume: a folder of a Windows or macOS host is much slower to read than a disk.
+  databases:
+    image: alpine:3.25
+    volumes:
+      - ../seeds:/seeds:ro
+      - ../testdata:/testdata:ro
+      - databases:/data
+    command: sh -c "cp /seeds/IP2LOCATION-LITE-DB1.IPV6.BIN /data/lite.bin && if [ -f /testdata/IP2LOCATION-DB8.BIN ]; then cp /testdata/IP2LOCATION-DB8.BIN /data/db8.bin; fi"
+
+volumes:
+  databases:
