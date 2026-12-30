@@ -4,17 +4,17 @@
   "startedAt": "2026-12-30T06:55:12.677Z",
   "phases": {
     "prepare": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
     "explore": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
     "propose": {
-      "work": false,
+      "work": true,
       "card": false,
       "at": null
     },
