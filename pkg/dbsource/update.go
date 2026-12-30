@@ -96,8 +96,7 @@ func Update(cfg Config, logger *slog.Logger) (string, error) {
 			"key", cfg.Key, "path", finalPath)
 		return finalPath, nil
 	}
-	// Lookups decide what is worth caching, not this write.
-	if _, err := fileutils.CopyUncached(tmpPath, finalPath, false); err != nil {
+	if err := fileutils.Copy(tmpPath, finalPath, false); err != nil {
 		return "", fmt.Errorf("failed to copy download to %s: %w", finalPath, err)
 	}
 	// Debug only: the wrapper that opens this file logs the download as reason=download.

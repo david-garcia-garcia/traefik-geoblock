@@ -91,6 +91,8 @@ An omitted `priority` is `0` for every type, so without it the order is alphabet
 
 A source with a `url` is checked when the plugin starts and every 24 hours. It is downloaded when there is no dated file yet, or when that file is more than 30 days old. The age is that of the data, the date the vendor built it, not the day you downloaded it. Requests never wait for a download.
 
+> A download or a copy fills the Linux page cache, so memory graphs that include file cache rise by up to the size of the files. The kernel frees that memory when something else needs it.
+
 ## Which file is used
 
 `databaseSources.<name>.path` is the seed / fallback, not the live copy once a dated file is stored in `databaseAutoUpdateDir`. For each enabled source the plugin picks a file in this order:

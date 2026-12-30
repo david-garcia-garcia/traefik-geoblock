@@ -67,8 +67,8 @@ When initialize would copy a dated catalog BIN and a bundled `defaultFile` exist
 - **WHEN** a BIN hot-swaps to a new file
 - **THEN** `BIN hot-swapped` includes `size_bytes` equal to that new opened file’s size
 
-### Requirement: Copies stay out of the page cache
-Storing a downloaded dated file and writing the temp copy SHALL bypass the page cache on both sides where the platform and filesystem allow it, and SHALL otherwise fall back to a buffered copy without failing.
+### Requirement: Copies are ordinary buffered copies
+Storing a downloaded dated file and writing the temp copy SHALL use a buffered copy that is synced to disk before the file is opened. The page cache it leaves is reclaimable and SHALL NOT be bypassed.
 
 #### Scenario: Copy is identical
 - **WHEN** a dated BIN is copied
