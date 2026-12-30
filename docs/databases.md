@@ -147,6 +147,7 @@ databaseSources:
 ```
 
 - **Use it with Yaegi, when clients come back.** With the plugin compiled in Traefik it makes no difference that you can notice. See the [benchmarks](benchmarks.md).
+- **It also helps when lookups read from a network volume.** An IP in the cache is answered without reading the file, even if the volume is slow or [stops answering](benchmarks.md#if-the-volume-stops-answering).
 - 100,000 entries take about 35 to 45 MB with the plugin compiled. When the cache is full, the IP not seen for longest leaves.
 - Middlewares that use the same source with the same fields and size share one cache.
 - A new version of the file starts from zero: nothing the old one said is used again.

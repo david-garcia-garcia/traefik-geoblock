@@ -7,6 +7,7 @@ What a lookup in an IP2Location BIN costs, reading the file in each request or w
 - **Compiled, you do not need the cache.** A lookup takes 1 to 4 µs of a request of about 50 µs. The difference with the cache is as small as the noise of the measurement.
 - **With Yaegi v2, the cache helps when clients come back.** It saves about 40 to 120 µs per request, a quarter to a half of the processor time.
 - **It never helps with clients that do not come back.** Each lookup then reads the file and also writes the cache.
+- **On network storage, new clients cost a few milliseconds more, and Traefik does not wait for a copy.** See [a database on network storage](#a-database-on-network-storage).
 - **Compiling the plugin saves more than the cache.** Compiled without cache takes less time than Yaegi v2 with it, in every row.
 
 The databases are the bundled LITE DB1 (12 MB, only the country) and the paid DB8 (462 MB, with seven fields written to headers).
@@ -22,7 +23,7 @@ In compiled Go, without Traefik or HTTP:
 | Not found: read the BIN and keep it | 1.3 µs | 4.0 µs |
 | Memory of 100,000 entries | 34 MB | 42 MB |
 
-The file was already in the memory of the system. A read that has to go to a slow disk takes much longer, and was not measured.
+The file was already in the memory of the system. A read that has to go to the disk takes much longer: see [a database on network storage](#a-database-on-network-storage).
 
 ## In Traefik
 
@@ -95,6 +96,67 @@ Measured on 2026-12-29 with Traefik 3.8.3 (Go 1.27.5), Docker on Windows, Intel(
 
 > [!NOTE]
 > Your numbers will be different. What decides is how many of your clients come back, and that is not known here.
+
+## A database on network storage
+
+The tables above have the file in the memory of the system. Here it is on a network volume, and lookups read it there or in a [temporary copy](databases.md#temporary-copy) on the local disk.
+
+- **Reading from the network volume removes the wait at startup.** The copy took 23 to 25 seconds. Opening the files where they are took less than 0.1.
+- **Only clients not seen before pay for it.** The slowest 5% of their requests took about 9 to 10 ms or more, and 2 ms with the copy. For clients that come back there is almost no difference.
+- **The cache does not make new clients faster.** What it gives here is independence: an IP that is in the cache is answered without reading the file.
+
+### Startup
+
+Two paid databases, DB8 (620 MB) and ASN (299 MB):
+
+| | Until both are open |
+| --- | ---: |
+| Copied to the local disk first | 23 to 25 s |
+| Opened on the network volume | less than 0.1 s |
+
+The copy goes as fast as the volume gives the file to one reader, about 40 MB/s here. One read of 4 KB that no memory had took about 3.5 ms on the volume and 0.2 ms on the local disk.
+
+### Requests
+
+The time that Traefik adds to a request, without the time of the service. It includes everything Traefik does, not only the lookup.
+
+An IP seen for the first time:
+
+| | p50 | p90 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Local copy | 0.72 ms | 1.8 ms | 2.1 ms | 13.6 ms |
+| Network volume | 0.21 ms | 7.6 ms | 8.8 ms | 15.5 ms |
+| Network volume, with cache | 3.5 ms | 8.0 ms | 10.1 ms | 15.5 ms |
+
+An IP that comes back:
+
+| | p50 | p90 | p95 | p99 |
+| --- | ---: | ---: | ---: | ---: |
+| Local copy | 0.18 ms | 0.24 ms | 0.28 ms | 0.56 ms |
+| Network volume | 0.18 ms | 0.24 ms | 0.29 ms | 0.66 ms |
+| Network volume, with cache | 0.14 ms | 0.18 ms | 0.22 ms | 0.45 ms |
+
+Do not compare the two rows of the network volume for new IPs. The one with cache was measured first, and probably left part of the files in the memory of the system for the next one.
+
+### If the volume stops answering
+
+This was not tested. It follows from how the plugin and NFS work:
+
+- With a local copy, lookups do not use the volume.
+- Without it, an IP in the cache is still answered. Any other IP has to read the file, and on an NFS volume mounted with `hard`, the usual option, that read waits until the volume is back. The request waits with it.
+- The cache starts empty with each new Traefik process and each new version of the file.
+
+### How it was measured
+
+Measured on 2026-12-30 with Traefik 3.8.3 and the plugin v1.3.0-beta.2 compiled in it. The volume is a premium Azure Files share mounted with NFS 4.1 and encryption in transit.
+
+- Each option answered 6,000 requests over four connections, about 110 per second: one third with a random public IPv4 never used before, the rest with one of the last 300 of its connection. Each run had its own IPs.
+- It is one run of each option, in this order: with cache, without cache, local copy.
+- The single slowest request took 427 ms with the local copy, and 44 and 50 ms without it. The cause is not known.
+- The system may have had part of the files in memory from the start. A new machine can be slower.
+- SMB was not measured.
+
+These numbers are not in `results.json`, and the script below does not repeat them.
 
 ## Run it yourself
 
