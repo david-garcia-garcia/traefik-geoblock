@@ -153,8 +153,9 @@ type DatabaseSource struct {
 	Path         string            `json:"path,omitempty" mapstructure:"path"`
 	DefaultFile  string            `json:"defaultFile,omitempty" mapstructure:"defaultFile"`
 	Enabled      *bool             `json:"enabled,omitempty" mapstructure:"enabled"`
-	// LocalCopy false opens a downloaded bin where it is stored, with no temp copy. Omitted is true.
-	LocalCopy *bool `json:"localCopy,omitempty" mapstructure:"localCopy"`
+	// Copy is none, copy or deferred: when a bin is copied to the temp directory. Omitted is
+	// deferred for a download, and no copy for Path.
+	Copy string `json:"copy,omitempty" mapstructure:"copy"`
 	// CacheMaxEntries caps the lookups of a bin kept in memory, by IP. 0 is no cache.
 	CacheMaxEntries int `json:"cacheMaxEntries,omitempty" mapstructure:"cacheMaxEntries"`
 	// Priority orders sources: higher first, ties by catalog key. Omitted is 0 for every type.
@@ -477,8 +478,11 @@ func validateDatabaseSources(cfg *Config) error {
 		default:
 			return fmt.Errorf("databaseSources.%s: unknown or empty databaseType %q", key, entry.DatabaseType)
 		}
-		if entry.LocalCopy != nil && databaseType != dbsource.TypeBIN {
-			return fmt.Errorf("databaseSources.%s: localCopy is only valid with databaseType %s", key, dbsource.TypeBIN)
+		if strings.TrimSpace(entry.Copy) != "" && databaseType != dbsource.TypeBIN {
+			return fmt.Errorf("databaseSources.%s: copy is only valid with databaseType %s", key, dbsource.TypeBIN)
+		}
+		if _, err := dbwrappers.ParseCopyMode(entry.Copy); err != nil {
+			return fmt.Errorf("databaseSources.%s: %w", key, err)
 		}
 		if entry.CacheMaxEntries != 0 && databaseType != dbsource.TypeBIN {
 			return fmt.Errorf("databaseSources.%s: cacheMaxEntries is only valid with databaseType %s; the cache of an http source is http.cacheMaxEntries", key, dbsource.TypeBIN)

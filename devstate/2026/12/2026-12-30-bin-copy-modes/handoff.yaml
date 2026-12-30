@@ -8,7 +8,7 @@ repoSlug: traefik-geoblock
 destBranch: master
 qualify: qualified
 src: 1f560a373ca23253
-localTests: none
+localTests: passed
 requirement: requirement.md
 comments: none
 explore: explore.md

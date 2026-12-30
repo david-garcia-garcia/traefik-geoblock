@@ -36,8 +36,8 @@ type BINConfig struct {
 	AllowMissing    bool
 	DefaultFileName string
 	MinAge          time.Duration
-	// OpenInPlace opens a dated catalog file where it is instead of through a temp copy.
-	OpenInPlace bool
+	// Copy is when the file is copied to the temp directory. See CopyMode for empty.
+	Copy CopyMode
 	// CacheMaxEntries is how many lookups to keep in memory; 0 is no cache. Omitted from the
 	// share hash: rows with and without cache read the same open file.
 	CacheMaxEntries int `json:"-"`
@@ -50,7 +50,7 @@ type BINConfig struct {
 }
 
 // BIN is one open IP2Location BIN (file handle) for the shared lifecycle, with
-// hot-swap through a temp copy unless OpenInPlace is set.
+// hot-swap through a temp copy unless Copy is CopyNone.
 //
 // The published handle and its siblings (path, version) are not mutex-protected. A
 // lookup may see a stale Path/Version or a handle from just before/after a hot-swap.
@@ -122,15 +122,12 @@ func newBIN(cfg BINConfig, logger *slog.Logger) (*BIN, error) {
 	}
 	w := &BIN{cfg: cfg}
 	w.life = &lifecycle{
-		format:  w,
-		subject: "BIN",
-		// The vendor handle keeps reading the file, so a dated catalog file is served from a
-		// copy unless the operator turned that off.
-		servesFromCopy: !cfg.OpenInPlace,
-		seedFirst:      true,
-		allowMissing:   cfg.AllowMissing,
-		source:         binSourceCfg(cfg),
-		logger:         logger.With("key", cfg.Source.Key),
+		format:       w,
+		subject:      "BIN",
+		copyMode:     cfg.Copy,
+		allowMissing: cfg.AllowMissing,
+		source:       binSourceCfg(cfg),
+		logger:       logger.With("key", cfg.Source.Key),
 	}
 	if err := w.life.initialize(); err != nil {
 		return nil, err

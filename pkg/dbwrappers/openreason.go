@@ -9,8 +9,10 @@ type openReason string
 const (
 	// reasonInit is the handle wrapper construction opened from the resolved file.
 	reasonInit openReason = "init"
-	// reasonSeed is the bundled seed construction opened while a dated promote is still pending.
+	// reasonSeed is the fallback construction opened because the dated file could not be read.
 	reasonSeed openReason = "seed"
+	// reasonCopy is the temp copy of the file that was live until now, opened where it was stored.
+	reasonCopy openReason = "copy"
 )
 
 // updaterReason names a keep-current trigger as an open reason: promote or download.

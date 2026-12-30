@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbprovider"
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbsource"
@@ -149,55 +148,6 @@ func TestOpenBIN_MissingDefaultFileNoURLFails(t *testing.T) {
 	}
 }
 
-func TestOpenBIN_DatedWonBundledMissIsDebug(t *testing.T) {
-	Reset()
-	src, err := os.ReadFile(testBIN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	dated := filepath.Join(dir, "20260831_probe.BIN")
-	if err := os.WriteFile(dated, src, 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv(fileutils.PluginPathEnv, t.TempDir())
-	var buf bytes.Buffer
-	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	w, err := openBINFile(holdCtx(t), BINConfig{
-		Dir:             dir,
-		DefaultFileName: "IP2LOCATION-LITE-DB1.IPV6.BIN",
-		Source: dbsource.Config{
-			Key:             "probe",
-			DatabaseType:    dbsource.TypeBIN,
-			DefaultFileName: "IP2LOCATION-LITE-DB1.IPV6.BIN",
-		},
-	}, logger)
-	t.Cleanup(Reset)
-	if err != nil {
-		t.Fatalf("dated file should open: %v", err)
-	}
-	if w.SourcePath() != dated && !strings.Contains(w.SourcePath(), "20260831_probe.BIN") {
-		t.Fatalf("source %q want dated", w.SourcePath())
-	}
-	out := buf.String()
-	if !strings.Contains(out, "bundled file not found") {
-		t.Fatalf("bundled miss should DEBUG: %s", out)
-	}
-	// Check the miss line itself: other lines (e.g. the seed's age WARN) may be WARN.
-	for _, line := range strings.Split(out, "\n") {
-		if !strings.Contains(line, "bundled file not found") {
-			continue
-		}
-		lower := strings.ToLower(line)
-		if strings.Contains(lower, `level=warn`) {
-			t.Fatalf("dated-won bundled miss must not WARN: %s", line)
-		}
-		if strings.Contains(lower, `level=error`) {
-			t.Fatalf("bundled miss must not Error: %s", line)
-		}
-	}
-}
-
 func TestOpenBIN_EnvFallback(t *testing.T) {
 	envDir := t.TempDir()
 	Reset()
@@ -275,6 +225,7 @@ func TestOpenBIN_InitLogsDatedCopy(t *testing.T) {
 			Key:          "paid",
 			DatabaseType: dbsource.TypeBIN,
 		},
+		Copy: CopyFirst,
 	}, logger)
 	if err != nil {
 		t.Fatal(err)
@@ -328,103 +279,6 @@ func TestOpenBIN_InitLogsDatedCopy(t *testing.T) {
 	if !strings.Contains(swapOut, "source_path=") || !strings.Contains(swapOut, "20260831_paid.BIN") {
 		t.Fatalf("hot-swap source_path: %s", swapOut)
 	}
-}
-
-func TestOpenBIN_SeedFirstBeforeDatedCopy(t *testing.T) {
-	Reset()
-	t.Cleanup(Reset)
-
-	src, err := os.ReadFile(testBIN)
-	if err != nil {
-		t.Fatal(err)
-	}
-	moduleRoot, err := filepath.Abs(filepath.Join("..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	seed := filepath.Join(moduleRoot, "seeds", "IP2LOCATION-LITE-DB1.IPV6.BIN")
-	t.Setenv("TRAEFIK_PLUGIN_GEOBLOCK_PATH", moduleRoot)
-
-	dir := t.TempDir()
-	dated := filepath.Join(dir, "20260831_paid.BIN")
-	if err := os.WriteFile(dated, src, 0600); err != nil {
-		t.Fatal(err)
-	}
-
-	held := make(chan struct{})
-	release := make(chan struct{})
-	lifecycleTestHoldFirstUpdate = func() {
-		close(held)
-		<-release
-	}
-	t.Cleanup(func() {
-		lifecycleTestHoldFirstUpdate = nil
-		select {
-		case <-release:
-		default:
-			close(release)
-		}
-	})
-
-	var buf testLogBuf
-	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelInfo}))
-
-	w, err := openBINFile(holdCtx(t), BINConfig{
-		Dir: dir,
-		Source: dbsource.Config{
-			Key:             "paid",
-			DatabaseType:    dbsource.TypeBIN,
-			DefaultFileName: "IP2LOCATION-LITE-DB1.IPV6.BIN",
-		},
-	}, logger)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	select {
-	case <-held:
-	case <-time.After(2 * time.Second):
-		t.Fatal("dated copy goroutine did not start")
-	}
-
-	if w.Path() != seed {
-		t.Fatalf("Path()=%s want seed %s", w.Path(), seed)
-	}
-	rec := testBINRecord(t, w)
-	if rec.Country != "US" {
-		t.Fatalf("seed lookup: %+v", rec)
-	}
-
-	out := buf.String()
-	if !strings.Contains(out, `msg="BIN opened"`) || !strings.Contains(out, "reason=seed") {
-		t.Fatalf("missing BIN opened reason=seed: %s", out)
-	}
-	if strings.Contains(out, "20260831_paid.BIN") {
-		t.Fatalf("seed line names the pending dated file: %s", out)
-	}
-	info, err := os.Stat(seed)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(out, "size_bytes="+strconv.FormatInt(info.Size(), 10)) {
-		t.Fatalf("missing size_bytes: %s", out)
-	}
-
-	close(release)
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		swapOut := buf.String()
-		if strings.Contains(swapOut, "reason=promote") &&
-			strings.HasPrefix(filepath.Base(w.Path()), "bin_paid_") &&
-			w.SourcePath() == dated {
-			if !strings.Contains(swapOut, "size_bytes=") {
-				t.Fatalf("hot-swap missing size_bytes: %s", swapOut)
-			}
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("after swap Path()=%s SourcePath()=%s log=%s", w.Path(), w.SourcePath(), buf.String())
 }
 
 func TestOpenBIN_HotSwap(t *testing.T) {

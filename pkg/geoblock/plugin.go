@@ -333,13 +333,17 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 		return dbprovider.Bind(source.LookupRecord), nil
 	case dbsource.TypeBIN:
 		src := catalogSource(cfg, key, dbsource.TypeBIN)
+		copyMode, err := dbwrappers.ParseCopyMode(entry.Copy)
+		if err != nil {
+			return nil, err
+		}
 		return dbwrappers.OpenBIN(ctx, dbwrappers.BINConfig{
 			Dir:             cfg.DatabaseAutoUpdateDir,
 			Source:          src,
 			DefaultFileName: src.DefaultFileName,
 			AllowMissing:    catalogAllowsMissing(src),
 			MinAge:          dbwrappers.DefaultBINMinAge,
-			OpenInPlace:     entry.LocalCopy != nil && !*entry.LocalCopy,
+			Copy:            copyMode,
 			CacheMaxEntries: entry.CacheMaxEntries,
 			OwnerPlugin:     ownerName,
 			OwnerLevel:      cfg.LogLevel,

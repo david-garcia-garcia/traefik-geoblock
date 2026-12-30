@@ -31,9 +31,9 @@ func disposeAfterGrace(closeReplaced func(), retire func()) {
 	}()
 }
 
-// lifecycleTestHoldFirstUpdate, when set by tests, runs once on the first keep-current
-// delivery, before that file is published.
-var lifecycleTestHoldFirstUpdate func()
+// lifecycleTestHoldPendingCopy, when set by tests, runs once before the first pending copy
+// is written.
+var lifecycleTestHoldPendingCopy func()
 
 // databaseFormat is what the shared lifecycle needs from one database format. The
 // lifecycle decides which file is opened and when; the format decides how a handle
@@ -67,12 +67,9 @@ type lifecycle struct {
 	format databaseFormat
 	// subject names this wrapper on its log lines: BIN or MMDB.
 	subject string
-	// servesFromCopy opens a temp copy of a dated catalog file instead of that file, so a
-	// handle that keeps reading what it opened does not depend on the catalog directory.
-	servesFromCopy bool
-	// seedFirst opens the bundled defaultFile while a dated file is still pending, so New
-	// does not wait for the copy of that dated file. Without a copy there is no wait.
-	seedFirst bool
+	// copyMode is when the live file is copied to the temp directory. A copy is for a handle
+	// that keeps reading what it opened: lookups then do not depend on where it is stored.
+	copyMode CopyMode
 	// allowMissing lets this wrapper start with no file at all and wait for auto-update.
 	allowMissing bool
 	source       dbsource.Config
@@ -83,10 +80,12 @@ type lifecycle struct {
 	publishedSource string
 	// publishedCopy is the temp copy the live handle reads, empty when opened in place.
 	publishedCopy string
+	// copyPending is true while the live handle reads a file that copyMode wants copied.
+	copyPending bool
 }
 
-// initialize opens the first handle for this source: the bundled seed while a dated file
-// is still pending, a temp copy of that dated file, or the resolved file in place.
+// initialize opens the first handle for this source: the resolved file in place, or a temp
+// copy of it with CopyFirst.
 // If that dated file cannot be opened, it warns and publishes catalog Path then BundledFile.
 func (l *lifecycle) initialize() error {
 	resolved, err := dbsource.Resolve(l.source, l.logger)
@@ -136,34 +135,53 @@ func (l *lifecycle) startupSeed(failed string) string {
 }
 
 // chooseStartupTarget picks the file initialize opens for an already resolved path. Only
-// a dated catalog file is copied, and only when this wrapper serves from a copy.
+// CopyFirst waits for a copy here; CopyDeferred leaves it to the keep-current loop.
 func (l *lifecycle) chooseStartupTarget(resolved string) openTarget {
 	inPlace := openTarget{openPath: resolved, sourcePath: resolved, reason: reasonInit}
+	if l.copyMode != CopyFirst || !l.wantsCopy(resolved) {
+		return inPlace
+	}
+	copied, err := l.createLocalCopy(resolved)
+	if err != nil {
+		l.logger.Warn("local copy failed, opening source", "error", err)
+		return inPlace
+	}
+	return openTarget{openPath: copied, sourcePath: resolved, localCopy: copied, reason: reasonInit}
+}
+
+// wantsCopy reports whether copyMode copies sourcePath: a dated catalog file unless the mode
+// is CopyNone, an operator path only when the mode was set, and never the bundled file.
+func (l *lifecycle) wantsCopy(sourcePath string) bool {
+	if l.copyMode == CopyNone {
+		return false
+	}
 	latest, err := dbsource.Latest(l.source.Dir, l.source.Key, l.source.DatabaseType)
-	if err != nil || latest == "" || latest != resolved {
-		// Operator seed path or bundled default: no writer replaces it, open it in place.
-		return inPlace
+	if err == nil && latest == sourcePath {
+		return true
 	}
-	if !l.servesFromCopy {
-		return inPlace
+	return l.copyMode != "" && sourcePath == strings.TrimSpace(l.source.Path)
+}
+
+// finishPendingCopy copies the live file and changes to that copy. It runs in the
+// keep-current loop, so it never overlaps another swap. After a failure the live file stays
+// and the next pass tries again.
+func (l *lifecycle) finishPendingCopy() {
+	if !l.copyPending {
+		return
 	}
-	if l.seedFirst {
-		seed, serr := dbsource.BundledFile(l.source)
-		if serr == nil && seed != "" {
-			// Serve the seed so New returns; the keep-current loop promotes the dated file.
-			return openTarget{openPath: seed, sourcePath: seed, reason: reasonSeed}
-		}
-		if serr != nil {
-			// The dated file already won, so a bundled miss is DEBUG only.
-			l.logger.Debug("bundled file not found; opening the dated file", "reason", serr)
-		}
+	// Tests hold the copy so New can return while the stored file is still live.
+	if hold := lifecycleTestHoldPendingCopy; hold != nil {
+		lifecycleTestHoldPendingCopy = nil
+		hold()
 	}
-	copied, cerr := l.createLocalCopy(latest)
-	if cerr != nil {
-		l.logger.Warn("local copy failed, opening source", "error", cerr)
-		return inPlace
+	source := l.publishedSource
+	copied, err := l.createLocalCopy(source)
+	if err == nil {
+		_, err = l.publish(openTarget{openPath: copied, sourcePath: source, localCopy: copied, reason: reasonCopy})
 	}
-	return openTarget{openPath: copied, sourcePath: latest, localCopy: copied, reason: reasonInit}
+	if err != nil {
+		l.logger.Warn("local copy failed, still reading the source", "source_path", source, "error", err)
+	}
 }
 
 // publish opens target as the live handle and logs the one line for it. The temp copy
@@ -183,6 +201,7 @@ func (l *lifecycle) publish(target openTarget) (*dbutils.DBVersion, error) {
 	}
 	l.publishedSource = target.sourcePath
 	l.publishedCopy = target.localCopy
+	l.copyPending = target.localCopy == "" && l.wantsCopy(target.sourcePath)
 	l.logOpened(target, version)
 	return version, nil
 }
@@ -217,15 +236,15 @@ func (l *lifecycle) warnStaleVersion(version *dbutils.DBVersion) {
 		"age", age.Round(24*time.Hour))
 }
 
-// startUpdate starts the keep-current loop: promote a dated file already on disk, then
-// GET when that file is older than MinAge. Each new file is published as a hot swap.
+// startUpdate starts the keep-current loop: write a pending copy of the live file, promote a
+// dated file already on disk, then GET when that file is older than MinAge. Each new file is
+// published as a hot swap.
 func (l *lifecycle) startUpdate() {
-	updater, err := dbsource.Start(l.source, l.logger, func(path string, trigger dbsource.UpdateTrigger) {
-		// Tests hold the first delivery so New can return while the seed is still live.
-		if hold := lifecycleTestHoldFirstUpdate; hold != nil {
-			lifecycleTestHoldFirstUpdate = nil
-			hold()
-		}
+	var beforePass func()
+	if l.copyPending {
+		beforePass = l.finishPendingCopy
+	}
+	updater, err := dbsource.Start(l.source, l.logger, beforePass, func(path string, trigger dbsource.UpdateTrigger) {
 		if path == "" || path == l.publishedSource {
 			return
 		}
@@ -240,15 +259,15 @@ func (l *lifecycle) startUpdate() {
 	l.updater = updater
 }
 
-// hotSwap replaces the live handle with newDatabasePath, through a temp copy when
-// this wrapper serves from one. trigger names the swap on the log line.
+// hotSwap replaces the live handle with newDatabasePath, through a temp copy unless
+// copyMode is CopyNone. trigger names the swap on the log line.
 func (l *lifecycle) hotSwap(newDatabasePath string, trigger dbsource.UpdateTrigger) error {
 	target := openTarget{
 		openPath:   newDatabasePath,
 		sourcePath: newDatabasePath,
 		reason:     updaterReason(trigger),
 	}
-	if l.servesFromCopy {
+	if l.copyMode != CopyNone {
 		copied, err := l.createLocalCopy(newDatabasePath)
 		if err != nil {
 			return err
@@ -293,6 +312,8 @@ func (l *lifecycle) createLocalCopy(sourcePath string) (string, error) {
 	// Lookups decide what is worth caching, not the copy.
 	direct, err := fileutils.CopyUncached(sourcePath, tmpFile, false)
 	if err != nil {
+		// A full disk leaves a partial file, and a later pass writes another one.
+		l.discardCopy(tmpFile)
 		return "", fmt.Errorf("failed to create local copy: %w", err)
 	}
 	// direct false means the copy went through the page cache.

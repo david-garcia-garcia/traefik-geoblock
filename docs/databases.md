@@ -103,7 +103,7 @@ A dated file that cannot be read is skipped with a warning, and the fallback is 
 
 If none of those exist, it depends on the row. With a `url`, or with neither `path` nor `defaultFile`, the plugin starts with a warning and the source fails until a file arrives; if it is your only source, `banIfError` decides meanwhile. Otherwise the middleware does not start.
 
-A `bin` source with a bundled file opens that one first, so Traefik does not wait, and changes to the dated file right after, unless [`localCopy`](#temporary-copy) is `false`.
+The bundled file is only used when there is nothing better: a stored download always goes first.
 
 Set `databaseAutoUpdateDir` when a bound entry has a URL. Prefer a persistent volume that survives container replace. If the dir is empty, the plugin WARNs and writes dated files under the process temp dir (`traefik-geoblock`). That path is wiped on container replace — do not rely on `/tmp` in production. After a restart with an empty dir the plugin falls back to seed/`path` and downloads again.
 
@@ -115,24 +115,36 @@ databaseAutoUpdateDir: "/data/geoblock"
 
 ## Temporary copy
 
-A downloaded `bin` database is copied to the temporary folder of the Traefik process, and lookups read that copy. With a very large file the copy takes time and disk space. Without a bundled file to open meanwhile, Traefik waits for it at startup. Each copy logs `BIN copied` at `info`, with the time it took in `duration_ms`.
+A `bin` database is read from disk on every lookup. The plugin can copy it to the temporary folder of the Traefik process, so lookups do not depend on where the file is stored. `copy` says when:
 
-`localCopy: false` opens the file where it is, in `databaseAutoUpdateDir`, both at startup and after an update:
+| `copy` | At startup | Then |
+| --- | --- | --- |
+| `none` | Opens the file where it is | Keeps reading it there. |
+| `copy` | Waits for the copy | Reads the copy. |
+| `deferred` | Opens the file where it is | Changes to the copy when it is ready, with no restart. |
 
 ```yaml
 databaseSources:
   paid:
     databaseType: bin
-    localCopy: false
+    copy: deferred
     # url, archive, fieldsPreconfigured, ...
 ```
 
-- The bundled file is no longer opened first. It is still the fallback when the download cannot be read.
+- **Downloads use `deferred` by default.** Traefik starts at once, even with a very large file.
+- **A file in `path` is only copied when you set `copy` or `deferred`.** Bundled files are never copied.
+- A copy needs as much free space in the temporary folder as the file takes. `none` needs none, but on a network volume lookups read over the network until the system has cached the data.
+- After an update, `copy` and `deferred` keep the previous database until the new copy is ready.
+- If a copy fails, the plugin logs a warning, keeps reading the file it has open and tries again at the next daily check.
 - The plugin never changes a file it already stored. Do not overwrite or truncate it from outside while Traefik runs.
-- On a network volume, lookups read over the network until the system has cached the data. Keep the copy if that is too slow.
 - Set the same value on every middleware that uses the same source. Different values open it twice.
 
-A file in `path` and the bundled files are always opened where they are, and an `mmdb` database is loaded into memory, so `localCopy` is an error on any other type.
+Each copy logs `BIN copied` at `info`, with the time it took in `duration_ms`. With `deferred`, `BIN opened` with `reason=copy` says that lookups now read the copy.
+
+An `mmdb` database is loaded into memory, so `copy` is an error on any other type.
+
+> [!WARNING]
+> `copy` replaces `localCopy` from v1.3.0-beta.2, which is now ignored. Change `localCopy: false` to `copy: none`, and `localCopy: true` to `copy: copy`.
 
 ## Lookup cache
 

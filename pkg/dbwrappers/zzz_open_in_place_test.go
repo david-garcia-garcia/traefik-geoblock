@@ -65,7 +65,7 @@ func TestBIN_OpenInPlaceAtStartup(t *testing.T) {
 		Dir:             dir,
 		Source:          dbsource.Config{Key: "paid", DatabaseType: dbsource.TypeBIN},
 		DefaultFileName: "IP2LOCATION-LITE-DB1.IPV6.BIN",
-		OpenInPlace:     true,
+		Copy:            CopyNone,
 	}, testLogger())
 	if err != nil {
 		t.Fatalf("newBIN: %v", err)
@@ -80,9 +80,9 @@ func TestBIN_OpenInPlaceAfterUpdate(t *testing.T) {
 	// Starts from path: Windows cannot delete a dated file its replaced handle still holds
 	// for readGrace.
 	w, err := newBIN(BINConfig{
-		Dir:         dir,
-		Source:      dbsource.Config{Key: "paid", DatabaseType: dbsource.TypeBIN, Path: testBIN},
-		OpenInPlace: true,
+		Dir:    dir,
+		Source: dbsource.Config{Key: "paid", DatabaseType: dbsource.TypeBIN, Path: testBIN},
+		Copy:   CopyNone,
 	}, testLogger())
 	if err != nil {
 		t.Fatalf("newBIN: %v", err)
@@ -126,7 +126,7 @@ func TestBIN_OpenInPlaceRotatesDownloadedFile(t *testing.T) {
 			URL:          rawURL,
 			Archive:      dbsource.ArchiveNone,
 		},
-		OpenInPlace: true,
+		Copy: CopyNone,
 	}, testLogger())
 	if err != nil {
 		t.Fatalf("newBIN: %v", err)
@@ -186,7 +186,7 @@ func TestBIN_OpenInPlaceUnreadableDatedUsesBundledFile(t *testing.T) {
 		Dir:             dir,
 		Source:          dbsource.Config{Key: "paid", DatabaseType: dbsource.TypeBIN},
 		DefaultFileName: bundled,
-		OpenInPlace:     true,
+		Copy:            CopyNone,
 	}, testLogger())
 	if err != nil {
 		t.Fatalf("newBIN: %v", err)
@@ -203,9 +203,9 @@ func TestBIN_OpenInPlaceUnreadableDatedUsesPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	w, err := newBIN(BINConfig{
-		Dir:         dir,
-		Source:      dbsource.Config{Key: "paid", DatabaseType: dbsource.TypeBIN, Path: testBIN},
-		OpenInPlace: true,
+		Dir:    dir,
+		Source: dbsource.Config{Key: "paid", DatabaseType: dbsource.TypeBIN, Path: testBIN},
+		Copy:   CopyNone,
 	}, testLogger())
 	if err != nil {
 		t.Fatalf("newBIN: %v", err)

@@ -213,7 +213,7 @@ BeforeAll {
         return $false
     }
     
-    # Get-StoredBINEvents is the plugin log lines of the /localcopy source, oldest first.
+    # Get-StoredBINEvents is the plugin log lines of the /bincopy source, oldest first.
     function Get-StoredBINEvents {
         param([string]$Msg)
         return @(docker logs traefik 2>&1 | ForEach-Object { "$_" } |
@@ -222,7 +222,7 @@ BeforeAll {
             Where-Object { $_.msg -eq $Msg })
     }
 
-    # Wait-StoredBINOpened returns the "BIN opened" line number $Count of the /localcopy source.
+    # Wait-StoredBINOpened returns the "BIN opened" line number $Count of the /bincopy source.
     function Wait-StoredBINOpened {
         param([int]$Count, [int]$TimeoutSeconds = 30)
         $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
@@ -236,35 +236,35 @@ BeforeAll {
         throw "expected $Count 'BIN opened' lines, got $($opened.Count)"
     }
 
-    # Reset-LocalCopyRoute recreates /localcopy with another localCopy, so the BIN opens again.
-    function Reset-LocalCopyRoute {
-        param([string]$LocalCopy, [string]$Run)
-        $env:LOCALCOPY = $LocalCopy
-        $env:LOCALCOPY_RUN = $Run
+    # Reset-BINCopyRoute recreates /bincopy with another copy mode, so the BIN opens again.
+    function Reset-BINCopyRoute {
+        param([string]$Mode, [string]$Run)
+        $env:BINCOPY = $Mode
+        $env:BINCOPY_RUN = $Run
         Push-Location (Split-Path $PSScriptRoot -Parent)
         try {
-            docker compose up -d --no-deps --force-recreate whoami-localcopy
+            docker compose up -d --no-deps --force-recreate whoami-bincopy
             if ($LASTEXITCODE -ne 0) {
-                throw "docker compose failed to recreate whoami-localcopy"
+                throw "docker compose failed to recreate whoami-bincopy"
             }
         }
         finally {
             Pop-Location
-            Remove-Item Env:LOCALCOPY, Env:LOCALCOPY_RUN
+            Remove-Item Env:BINCOPY, Env:BINCOPY_RUN
         }
     }
 
-    # Assert-LocalCopyLookups checks that /localcopy answers from the database.
-    function Assert-LocalCopyLookups {
+    # Assert-BINCopyLookups checks that /bincopy answers from the database.
+    function Assert-BINCopyLookups {
         $deadline = (Get-Date).AddSeconds(20)
         do {
-            $german = Invoke-TestRequest -Uri "$script:BaseUrl/localcopy" -Headers @{ "X-Real-IP" = $script:TestIPs.German_IP }
+            $german = Invoke-TestRequest -Uri "$script:BaseUrl/bincopy" -Headers @{ "X-Real-IP" = $script:TestIPs.German_IP }
             if ($german.StatusCode -eq 200) { break }
             Start-Sleep 1
         } while ((Get-Date) -lt $deadline)
         $german.StatusCode | Should -Be 200
         $german.Content | Should -Match "X-Ipcountry: DE"
-        $us = Invoke-TestRequest -Uri "$script:BaseUrl/localcopy" -Headers @{ "X-Real-IP" = $script:TestIPs.US_Google_DNS }
+        $us = Invoke-TestRequest -Uri "$script:BaseUrl/bincopy" -Headers @{ "X-Real-IP" = $script:TestIPs.US_Google_DNS }
         $us.StatusCode | Should -Be 403
     }
 
@@ -423,24 +423,24 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
         }
     }
     
-    Context "localCopy of a downloaded BIN" {
+    Context "Temporary copy of a downloaded BIN" {
         # The cases run in order: each one recreates the route the previous one left.
         BeforeAll {
-            $script:StoredBIN = '^/data/localcopy/\d{8}_stored\.BIN$'
+            $script:StoredBIN = '^/data/bincopy/\d{8}_stored\.BIN$'
         }
 
-        It "Should open the download where it is stored with localCopy=false" {
+        It "Should open the download where it is stored with copy=none" {
             $opened = Wait-StoredBINOpened -Count 1
             $opened.reason | Should -Be "download"
             $opened.path | Should -Match $script:StoredBIN
             $opened.source_path | Should -Be $opened.path
-            Assert-LocalCopyLookups
+            Assert-BINCopyLookups
             @(Get-StoredBINEvents -Msg "BIN copied").Count | Should -Be 0
             docker exec traefik sh -c 'ls /tmp | grep bin_stored_' | Should -BeNullOrEmpty
         }
 
-        It "Should copy it at startup with localCopy=true and log the duration at info" {
-            Reset-LocalCopyRoute -LocalCopy "true" -Run "2"
+        It "Should copy it at startup with copy=copy and log the duration at info" {
+            Reset-BINCopyRoute -Mode "copy" -Run "2"
             $opened = Wait-StoredBINOpened -Count 2
             $opened.reason | Should -Be "init"
             $opened.path | Should -Match '^/tmp/bin_stored_\d+\.BIN$'
@@ -450,17 +450,29 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
             $copied[0].level | Should -Be "INFO"
             $copied[0].path | Should -Be $opened.path
             $copied[0].PSObject.Properties.Name | Should -Contain "duration_ms"
-            Assert-LocalCopyLookups
+            Assert-BINCopyLookups
         }
 
-        It "Should open the stored file at startup with localCopy=false" {
-            Reset-LocalCopyRoute -LocalCopy "false" -Run "3"
+        It "Should open the stored file at startup with copy=none" {
+            Reset-BINCopyRoute -Mode "none" -Run "3"
             $opened = Wait-StoredBINOpened -Count 3
             $opened.reason | Should -Be "init"
             $opened.path | Should -Match $script:StoredBIN
             $opened.source_path | Should -Be $opened.path
-            @(Get-StoredBINEvents -Msg "BIN copied").Count | Should -Be 1 -Because "only the localCopy=true case copies"
-            Assert-LocalCopyLookups
+            @(Get-StoredBINEvents -Msg "BIN copied").Count | Should -Be 1 -Because "only the copy=copy case has copied so far"
+            Assert-BINCopyLookups
+        }
+
+        It "Should open the stored file and then change to its copy with copy=deferred" {
+            Reset-BINCopyRoute -Mode "deferred" -Run "4"
+            $opened = Wait-StoredBINOpened -Count 4
+            $opened.reason | Should -Be "init"
+            $opened.path | Should -Match $script:StoredBIN
+            $copied = Wait-StoredBINOpened -Count 5
+            $copied.reason | Should -Be "copy"
+            $copied.path | Should -Match '^/tmp/bin_stored_\d+\.BIN$'
+            $copied.source_path | Should -Be $opened.path
+            Assert-BINCopyLookups
         }
     }
 

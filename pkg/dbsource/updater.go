@@ -36,13 +36,15 @@ const (
 )
 
 // Start builds an Updater and starts promote-and-GET when Dir and Key can watch Latest.
-// A nil Updater means nothing to watch. GET still requires URL.
-func Start(cfg Config, logger *slog.Logger, onUpdate func(string, UpdateTrigger)) (*Updater, error) {
+// beforePass, when set, runs at the start of every pass in the same goroutine, and starts the
+// loop even with nothing to watch. A nil Updater means nothing to do. GET still requires URL.
+func Start(cfg Config, logger *slog.Logger, beforePass func(), onUpdate func(string, UpdateTrigger)) (*Updater, error) {
 	u, err := newUpdater(cfg, logger)
 	if err != nil {
 		return nil, err
 	}
-	if !u.canWatchLatest() {
+	u.beforePass = beforePass
+	if !u.canWatchLatest() && beforePass == nil {
 		return nil, nil
 	}
 	u.Start(onUpdate)
@@ -55,6 +57,8 @@ type Updater struct {
 	logger *slog.Logger
 	ticker *time.Ticker
 	stop   chan struct{}
+	// beforePass runs at the start of every tick. Nil is nothing.
+	beforePass func()
 	// exited is closed when Start's goroutine returns so Stop can join.
 	exited chan struct{}
 }
@@ -110,6 +114,9 @@ func (u *Updater) Start(onUpdate func(path string, trigger UpdateTrigger)) {
 }
 
 func (u *Updater) tick(onUpdate func(path string, trigger UpdateTrigger)) {
+	if u.beforePass != nil {
+		u.beforePass()
+	}
 	// Promote a dated file already on disk (this pod or another writer). No GET.
 	latest, err := u.Latest()
 	if err != nil {

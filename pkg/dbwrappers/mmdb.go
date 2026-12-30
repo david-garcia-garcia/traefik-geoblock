@@ -91,10 +91,7 @@ func newMMDB(cfg MMDBConfig, logger *slog.Logger) (*MMDB, error) {
 		format:  w,
 		subject: "MMDB",
 		// FromBytes holds the whole file in memory, so a replaced file needs no temp copy.
-		servesFromCopy: false,
-		// A bundled MMDB defaultFile may be a dummy fixture, so it does not go live
-		// ahead of a dated catalog file.
-		seedFirst:    false,
+		copyMode:     CopyNone,
 		allowMissing: cfg.AllowMissing,
 		source:       mmdbSourceCfg(cfg),
 		logger:       logger.With("key", cfg.Source.Key),

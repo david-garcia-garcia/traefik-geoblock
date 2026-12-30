@@ -115,7 +115,7 @@ func TestBIN_DownloadThroughComponent(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
 
-	dir := t.TempDir()
+	dir := storedBINDir(t)
 	dl := dbsource.Config{
 		Key:          "litezip",
 		URL:          srv.URL + "/db.ZIP",

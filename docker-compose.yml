@@ -419,33 +419,33 @@ services:
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.fields.country=country"
       - "traefik.http.middlewares.geoblock-httpsource.plugin.geoblock.databaseSources.remote.fields.city=city"
 
-  # localCopy on a downloaded BIN. Pester recreates it with other LOCALCOPY values. A new
-  # LOCALCOPY_RUN is only another request header, so the BIN is opened again, not shared.
-  whoami-localcopy:
+  # copy on a downloaded BIN. Pester recreates it with other BINCOPY values. A new
+  # BINCOPY_RUN is only another request header, so the BIN is opened again, not shared.
+  whoami-bincopy:
     image: traefik/whoami
-    container_name: "simple-service-localcopy"
+    container_name: "simple-service-bincopy"
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.router-localcopy.rule=PathPrefix(`/localcopy`)"
-      - "traefik.http.routers.router-localcopy.entrypoints=web"
-      - "traefik.http.routers.router-localcopy.middlewares=geoblock-localcopy@docker"
-      - "traefik.http.services.service-localcopy.loadbalancer.server.port=80"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.mode=enrichandblock"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.countryHeader=X-Ipcountry"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.logLevel=INFO"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.logFormat=JSON"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.blockedCountries=US"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.allowedCountries=DE"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.defaultAllow=false"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.databaseAutoUpdateDir=/data/localcopy"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.databaseSources.default_ip2location.enabled=false"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.databaseSources.stored.url=http://seed-http/IP2LOCATION-LITE-DB1.IPV6.BIN.ZIP"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.databaseSources.stored.databaseType=bin"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.databaseSources.stored.archive=zip"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.databaseSources.stored.fieldsPreconfigured=ip2location_lite"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.databaseSources.stored.localCopy=${LOCALCOPY:-false}"
-      - "traefik.http.middlewares.geoblock-localcopy.plugin.geoblock.databaseSources.stored.headers.X-Test-Run=${LOCALCOPY_RUN:-1}"
+      - "traefik.http.routers.router-bincopy.rule=PathPrefix(`/bincopy`)"
+      - "traefik.http.routers.router-bincopy.entrypoints=web"
+      - "traefik.http.routers.router-bincopy.middlewares=geoblock-bincopy@docker"
+      - "traefik.http.services.service-bincopy.loadbalancer.server.port=80"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.mode=enrichandblock"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.countryHeader=X-Ipcountry"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.logLevel=INFO"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.logFormat=JSON"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.blockedCountries=US"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.allowedCountries=DE"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.defaultAllow=false"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.databaseAutoUpdateDir=/data/bincopy"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.databaseSources.default_ip2location.enabled=false"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.databaseSources.stored.url=http://seed-http/IP2LOCATION-LITE-DB1.IPV6.BIN.ZIP"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.databaseSources.stored.databaseType=bin"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.databaseSources.stored.archive=zip"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.databaseSources.stored.fieldsPreconfigured=ip2location_lite"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.databaseSources.stored.copy=${BINCOPY:-none}"
+      - "traefik.http.middlewares.geoblock-bincopy.plugin.geoblock.databaseSources.stored.headers.X-Test-Run=${BINCOPY_RUN:-1}"
 
   # cacheMaxEntries on a BIN: repeated lookups come from memory
   whoami-bincache:
