@@ -290,13 +290,10 @@ func (l *lifecycle) createLocalCopy(sourcePath string) (string, error) {
 	name := copyName(l.source.DatabaseType, fileToken(l.source.Key), time.Now().UnixNano())
 	tmpFile := filepath.Join(os.TempDir(), name)
 	start := time.Now()
-	// Lookups decide what is worth caching, not the copy.
-	direct, err := fileutils.CopyUncached(sourcePath, tmpFile, false)
-	if err != nil {
+	if err := fileutils.Copy(sourcePath, tmpFile, false); err != nil {
 		return "", fmt.Errorf("failed to create local copy: %w", err)
 	}
-	// direct false means the copy went through the page cache.
-	l.logger.Info(l.subject+" copied", "source_path", sourcePath, "path", tmpFile, "direct", direct,
+	l.logger.Info(l.subject+" copied", "source_path", sourcePath, "path", tmpFile,
 		"duration_ms", time.Since(start).Milliseconds())
 	return tmpFile, nil
 }
