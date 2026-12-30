@@ -480,7 +480,8 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
         # The source is called binshare, so its keys are bin:binshare:* and cached-bin:binshare:*.
         BeforeAll {
             function Get-BinShareKeys([string]$Msg, [string]$Prefix) {
-                return @(Get-ReclaimLogEvents | Where-Object { $_.Msg -eq $Msg -and $_.Key -like "${Prefix}:binshare:*" } |
+                # The comma keeps one key as an array: without it, [0] is its first letter.
+                return , @(Get-ReclaimLogEvents | Where-Object { $_.Msg -eq $Msg -and $_.Key -like "${Prefix}:binshare:*" } |
                     ForEach-Object { $_.Key })
             }
 
