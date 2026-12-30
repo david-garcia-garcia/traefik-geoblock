@@ -102,7 +102,7 @@ Measured on 2026-12-29 with Traefik 3.8.3 (Go 1.27.5), Docker on Windows, Intel(
 The tables above have the file in the memory of the system. Here it is on a network volume, and lookups read it there or in a [temporary copy](databases.md#temporary-copy) on the local disk.
 
 - **Reading from the network volume removes the wait at startup.** The copy took 23 to 25 seconds. Opening the files where they are took less than 0.1.
-- **Only clients not seen before pay for it.** The slowest 5% of their requests took about 9 to 10 ms or more, and 2 ms with the copy. For clients that come back there is almost no difference.
+- **Only clients not seen before pay for it.** Their p95 is 9 to 10 ms, and 2 ms with the copy. At p99 the two are close, 15.5 and 13.6 ms: the copy also has slow requests. For clients that come back there is almost no difference, not even at p99.
 - **The cache does not make new clients faster.** What it gives here is independence: an IP that is in the cache is answered without reading the file.
 
 ### Startup
