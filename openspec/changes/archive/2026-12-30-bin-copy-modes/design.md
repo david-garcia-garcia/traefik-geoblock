@@ -13,7 +13,7 @@
 ## Decisions
 
 - **`CopyMode` replaces `servesFromCopy` and `seedFirst` in `lifecycle`.** MMDB is `CopyNone`. The empty mode stays distinct from `deferred` because only a set mode copies `path`.
-- **The pending copy runs in the `Updater` goroutine**, before promote and GET. A second goroutine would publish handles concurrently and need its own join in Sleep and Close.
+- **The pending copy runs in the `Updater` goroutine**, after promote and GET, so a file the same pass replaces is not copied first. A second goroutine would publish handles concurrently and need its own join in Sleep and Close.
 - **`publish` decides whether a copy is pending.** Every way to end up on an uncopied file (deferred start, failed copy, fallback to `path`) then gets the same retry.
 - **A failed copy removes its partial file.** Retries on a full disk would otherwise pile them up.
 

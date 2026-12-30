@@ -17,55 +17,24 @@ When BIN initialize or hot-swap copies a catalog or seed file into the process t
 - **AND** the local copy succeeds
 - **THEN** the opened file basename matches `bin_paid_prod_<digits>.BIN`
 
-### Requirement: Init and hot-swap log source_path and the opened path
-`BIN initialized` SHALL include `path` (the file the SDK opened) and `source_path` (the file that handle was taken from). When no copy is made, `source_path` MAY equal `path`. `BIN hot-swapped` SHALL include `new_path` (the new opened file) and `source_path` (the new catalog or seed file).
-
-#### Scenario: Init without a bundled seed copies dated first
-- **WHEN** a BIN is opened from a dated catalog file
-- **AND** no bundled defaultFile exists
-- **AND** the local copy succeeds
-- **THEN** the `BIN initialized` line includes `source_path` equal to that dated file
-- **AND** `path` is the temp copy
-
-#### Scenario: Seed-first init then swap logs dated on hot-swap
-- **WHEN** a BIN is opened from a dated catalog file
-- **AND** a bundled defaultFile exists
-- **THEN** `BIN initialized` has `path` and `source_path` equal to that seed
-- **AND** after the dated copy, `BIN hot-swapped` has `source_path` equal to the dated file
-- **AND** `new_path` is the temp copy
-
 ### Requirement: BIN wrapper logger uses owner_plugin
 When the plugin opens a BIN wrapper, the wrapper logger SHALL include `owner_plugin` set to that middleware name and MUST NOT include `plugin`. `owner_plugin` is the middleware that created this singleton, not a claim that later binders are excluded.
 
 #### Scenario: First middleware is owner_plugin
 - **WHEN** plugin `New` for middleware `traefik-geoblock@kubernetescrd` opens a BIN
-- **THEN** `BIN initialized` includes `owner_plugin=traefik-geoblock@kubernetescrd`
+- **THEN** `BIN opened` includes `owner_plugin=traefik-geoblock@kubernetescrd`
 - **AND** that line does not include `plugin=`
 
-### Requirement: Dated BIN initialize opens bundled seed first
-When initialize would copy a dated catalog BIN and a bundled `defaultFile` exists, OpenBIN SHALL open that seed and return before the dated copy finishes. Lookups SHALL use the seed until hot-swap. The keep-current updater SHALL promote an on-disk Latest that differs from the live handle without a GET, then GET only when a URL is set and Latest is missing or older than MinAge. When the dated copy is ready, the wrapper SHALL hot-swap to that copy. When no bundled seed exists, initialize SHALL copy the dated file before return. With `localCopy: false` there is no copy, and this requirement does not apply.
-
-#### Scenario: Seed is live before dated copy
-- **WHEN** a dated catalog BIN exists on a row that keeps the copy
-- **AND** defaultFile names an existing bundled seed
-- **THEN** OpenBIN returns with Path equal to that seed
-- **AND** LookupRecord succeeds before the dated temp copy exists
-
-#### Scenario: No seed keeps sync dated copy
-- **WHEN** a dated catalog BIN exists on a row that keeps the copy
-- **AND** defaultFile is empty or not found
-- **THEN** OpenBIN returns with Path a temp copy of the dated file
-
 ### Requirement: Init and hot-swap log size_bytes
-`BIN initialized` and `BIN hot-swapped` SHALL include `size_bytes` equal to the byte length of the opened file.
+Each `BIN opened` line SHALL include `size_bytes` equal to the byte length of the opened file.
 
 #### Scenario: Init logs opened file size
 - **WHEN** a BIN is opened
-- **THEN** `BIN initialized` includes `size_bytes` equal to that opened file’s size
+- **THEN** its `BIN opened` line includes `size_bytes` equal to that opened file’s size
 
 #### Scenario: Hot-swap logs opened file size
 - **WHEN** a BIN hot-swaps to a new file
-- **THEN** `BIN hot-swapped` includes `size_bytes` equal to that new opened file’s size
+- **THEN** its `BIN opened` line includes `size_bytes` equal to that new opened file’s size
 
 ### Requirement: Copies stay out of the page cache
 Storing a downloaded dated file and writing the temp copy SHALL bypass the page cache on both sides where the platform and filesystem allow it, and SHALL otherwise fall back to a buffered copy without failing.
@@ -74,23 +43,6 @@ Storing a downloaded dated file and writing the temp copy SHALL bypass the page 
 - **WHEN** a dated BIN is copied
 - **THEN** the temp copy has the same bytes as the dated file
 
-### Requirement: localCopy false opens a dated BIN in place
-`databaseSources.<name>.localCopy` SHALL default to true. When it is false on a `bin` row, initialize and every later promote or download SHALL open the dated file at its own path without writing a temp copy, and initialize SHALL open it ahead of the bundled seed. The plugin MUST NOT delete that dated file on hot-swap or Close.
-
-#### Scenario: Dated file is opened where it is
-- **WHEN** a dated BIN exists for a `bin` row with `localCopy: false`
-- **AND** `defaultFile` names an existing bundled seed
-- **THEN** the live path and `source_path` are that dated file
-
-#### Scenario: Update is opened where it is
-- **WHEN** a newer dated BIN replaces the live one on a row with `localCopy: false`
-- **THEN** the live path is the newer dated file
-- **AND** the previous dated file still exists
-
-#### Scenario: Unreadable dated file falls back
-- **WHEN** the dated BIN of a row with `localCopy: false` cannot be opened
-- **THEN** initialize opens `path`, else the bundled seed
-
 ### Requirement: Temp copy logs its duration
 Each successful temp copy SHALL log one info line `BIN copied` with `source_path`, `path` and `duration_ms`.
 
@@ -98,9 +50,74 @@ Each successful temp copy SHALL log one info line `BIN copied` with `source_path
 - **WHEN** a dated BIN is copied at startup and `logLevel` is `info`
 - **THEN** the log has a `BIN copied` line with `duration_ms`
 
-### Requirement: localCopy is only valid on bin rows
-Setting `localCopy` on an enabled row whose `databaseType` is not `bin` SHALL fail plugin creation.
+### Requirement: copy chooses when a BIN is copied
+`databaseSources.<name>.copy` on a `bin` row SHALL accept `none`, `copy` and `deferred`, without regard to case. Omitted SHALL behave as `deferred` for a dated catalog file, and SHALL NOT copy a file in `path`. `copy` and `deferred` SHALL also copy a file in `path`. The bundled file SHALL NOT be copied in any mode. The plugin MUST NOT delete a dated file or a `path` file on a swap or on Close.
+
+#### Scenario: none opens the stored file for good
+- **WHEN** a dated BIN exists, or a newer one is stored later, on a row with `copy: none`
+- **THEN** the live path is that dated file and no temp copy is written
+
+#### Scenario: copy waits at startup
+- **WHEN** a dated BIN exists on a row with `copy: copy`
+- **THEN** plugin creation returns with the temp copy as the live path
+
+#### Scenario: path is copied only on request
+- **WHEN** a row has a file in `path` and no dated BIN
+- **THEN** the live path ends up being a temp copy with `copy` or `deferred`
+- **AND** it stays the `path` file with `none` or with `copy` omitted
+
+### Requirement: Deferred copy starts from the stored file
+With `deferred`, plugin creation SHALL open the stored file without waiting for its copy, and lookups SHALL use it until the copy is written. The wrapper SHALL then hot-swap to the copy and log `BIN opened` with `reason=copy`. A lookup already in the replaced handle SHALL still be answered.
+
+#### Scenario: Stored file answers before the copy
+- **WHEN** a dated BIN exists and its copy is not written yet
+- **THEN** the live path and `source_path` are the dated file, and lookups succeed
+
+#### Scenario: Copy takes over
+- **WHEN** the copy is written
+- **THEN** the live path is the temp copy and `source_path` is still the dated file
+
+#### Scenario: Close during the copy
+- **WHEN** the wrapper is closed before the copy is written
+- **THEN** no temp copy remains and lookups fail
+
+### Requirement: A failed copy is tried again
+When the copy of the live file fails, the wrapper SHALL keep reading the stored file, log a warning, leave no partial copy, and try again at the next keep-current pass. This SHALL apply to `copy` and `deferred`. When the copy of a newly stored file fails, or no database is open yet, the wrapper SHALL open that stored file in place and leave its copy pending.
+
+#### Scenario: Copy succeeds on a later pass
+- **WHEN** the first copy fails and a later pass can write it
+- **THEN** lookups succeed all along and the live path becomes the temp copy
+
+#### Scenario: First download
+- **WHEN** the first dated BIN arrives on a row with no database open
+- **THEN** lookups use the stored file at once, and its copy when it is written
+
+### Requirement: Dated BIN opens ahead of the bundled file
+In every copy mode, initialize SHALL open a dated BIN, or its copy, ahead of the bundled `defaultFile`. When the dated BIN cannot be opened, initialize SHALL open `path`, else the bundled file.
+
+#### Scenario: Bundled file does not go first
+- **WHEN** a dated BIN and a bundled `defaultFile` both exist
+- **THEN** the first `BIN opened` line has `source_path` equal to the dated BIN
+
+#### Scenario: Unreadable dated file falls back
+- **WHEN** the dated BIN cannot be opened
+- **THEN** initialize opens `path`, else the bundled file
+
+### Requirement: copy is only valid on bin rows
+Setting `copy` on an enabled row whose `databaseType` is not `bin`, or to an unknown value, SHALL fail plugin creation with an error that names `copy`.
 
 #### Scenario: Not valid on another type
-- **WHEN** an enabled `mmdb` or `http` row sets `localCopy`
-- **THEN** plugin creation fails and the error names `localCopy`
+- **WHEN** an enabled `mmdb` or `http` row sets `copy`
+- **THEN** plugin creation fails and the error names `copy`
+
+### Requirement: Each published BIN logs its paths and reason
+Each published BIN SHALL log one `BIN opened` line with `path` (the file the SDK opened), `source_path` (the file that handle was taken from) and `reason`. When no copy is made, `source_path` SHALL equal `path`.
+
+#### Scenario: Startup with copy logs the temp copy
+- **WHEN** a dated BIN is opened with `copy: copy` and the copy succeeds
+- **THEN** the line has `source_path` equal to that dated file and `path` equal to the temp copy
+
+#### Scenario: Deferred logs both handles
+- **WHEN** a dated BIN is opened with `deferred`
+- **THEN** a line with `reason=init` has `path` equal to `source_path`
+- **AND** after the copy, a line with `reason=copy` has the temp copy as `path` and the same `source_path`

@@ -1,6 +1,7 @@
 package dbwrappers
 
 import (
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -74,6 +75,7 @@ func requireLiveCopy(t *testing.T, w *BIN, source, tempDir string) {
 	}
 }
 
+// TestParseCopyMode accepts the three modes in any case, and empty, and nothing else.
 func TestParseCopyMode(t *testing.T) {
 	for value, want := range map[string]CopyMode{
 		"": "", "none": CopyNone, " Copy ": CopyFirst, "DEFERRED": CopyDeferred,
@@ -211,15 +213,29 @@ func TestBIN_BundledFileIsNotCopied(t *testing.T) {
 	}
 }
 
-// TestBIN_FailedCopyIsRetried has no temp directory at first, so no copy can be written.
+// failCopies makes every temp copy fail after writing part of it, until restore.
+func failCopies(t *testing.T) (restore func()) {
+	t.Helper()
+	working := copyDatabaseFile
+	copyDatabaseFile = func(_, dst string, _ bool) (bool, error) {
+		if err := os.WriteFile(dst, []byte("partial"), 0600); err != nil {
+			return false, err
+		}
+		return false, errors.New("disk full")
+	}
+	restore = func() { copyDatabaseFile = working }
+	t.Cleanup(restore)
+	return restore
+}
+
+// TestBIN_FailedCopyIsRetried keeps the stored file live, with no partial copy left, until a
+// later pass can copy it.
 func TestBIN_FailedCopyIsRetried(t *testing.T) {
 	stored := storedBINDir(t)
 	for _, mode := range []CopyMode{CopyFirst, CopyDeferred} {
 		t.Run(string(mode), func(t *testing.T) {
-			tempDir := filepath.Join(isolateTempDir(t), "missing")
-			for _, env := range []string{"TMPDIR", "TMP", "TEMP"} {
-				t.Setenv(env, tempDir)
-			}
+			tempDir := isolateTempDir(t)
+			restoreCopies := failCopies(t)
 			dir := filepath.Join(stored, string(mode))
 			if err := os.Mkdir(dir, 0700); err != nil {
 				t.Fatal(err)
@@ -236,19 +252,12 @@ func TestBIN_FailedCopyIsRetried(t *testing.T) {
 			}
 			t.Cleanup(w.Close)
 			w.life.sleep()
-			if w.Path() != dated {
-				t.Fatalf("Path()=%s, want the stored file %s", w.Path(), dated)
-			}
-			if rec := testBINRecord(t, w); rec.Country != "US" {
-				t.Fatalf("lookup: %+v", rec)
-			}
+			requireLiveInPlace(t, w, dated, tempDir)
 			if !strings.Contains(logs.String(), "local copy failed, still reading the source") {
 				t.Fatalf("no warning: %s", logs.String())
 			}
 
-			if err := os.Mkdir(tempDir, 0700); err != nil {
-				t.Fatal(err)
-			}
+			restoreCopies()
 			w.life.wake()
 			w.life.sleep()
 			requireLiveCopy(t, w, dated, tempDir)
@@ -281,4 +290,71 @@ func TestBIN_CloseDuringDeferredCopy(t *testing.T) {
 	if _, err := os.Stat(dated); err != nil {
 		t.Fatalf("stored file is gone after Close: %v", err)
 	}
+}
+
+// TestBIN_FirstDownloadOpensBeforeItsCopy has no file at first: the download must answer even
+// when it cannot be copied, and be copied when it can.
+func TestBIN_FirstDownloadOpensBeforeItsCopy(t *testing.T) {
+	stored := storedBINDir(t)
+	tempDir := isolateTempDir(t)
+	restoreCopies := failCopies(t)
+	w, err := newBIN(BINConfig{
+		Dir:          stored,
+		Source:       dbsource.Config{Key: "paid", DatabaseType: dbsource.TypeBIN},
+		AllowMissing: true,
+	}, testLogger())
+	if err != nil {
+		t.Fatalf("newBIN: %v", err)
+	}
+	t.Cleanup(w.Close)
+	w.life.sleep()
+	dated := writeDatedTestBIN(t, stored, "20260831")
+	w.life.wake()
+	w.life.sleep()
+	requireLiveInPlace(t, w, dated, tempDir)
+
+	restoreCopies()
+	w.life.wake()
+	w.life.sleep()
+	requireLiveCopy(t, w, dated, tempDir)
+}
+
+// TestBIN_UpdateThatCannotBeCopiedOpensInPlace replaces a live file with a newer stored one.
+func TestBIN_UpdateThatCannotBeCopiedOpensInPlace(t *testing.T) {
+	stored := storedBINDir(t)
+	tempDir := isolateTempDir(t)
+	w, err := newBIN(BINConfig{
+		Dir:    stored,
+		Source: dbsource.Config{Key: "paid", DatabaseType: dbsource.TypeBIN, Path: testBIN},
+	}, testLogger())
+	if err != nil {
+		t.Fatalf("newBIN: %v", err)
+	}
+	t.Cleanup(w.Close)
+	w.life.sleep()
+	failCopies(t)
+	dated := writeDatedTestBIN(t, stored, "20260831")
+	w.life.wake()
+	w.life.sleep()
+	requireLiveInPlace(t, w, dated, tempDir)
+}
+
+// TestBIN_FallbackPathIsCopied has an unreadable dated file, so path is live and gets the copy.
+func TestBIN_FallbackPathIsCopied(t *testing.T) {
+	tempDir := isolateTempDir(t)
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "20990101_paid.BIN"), make([]byte, 4096), 0600); err != nil {
+		t.Fatal(err)
+	}
+	w, err := newBIN(BINConfig{
+		Dir:    dir,
+		Source: dbsource.Config{Key: "paid", DatabaseType: dbsource.TypeBIN, Path: testBIN},
+		Copy:   CopyDeferred,
+	}, testLogger())
+	if err != nil {
+		t.Fatalf("newBIN: %v", err)
+	}
+	t.Cleanup(w.Close)
+	w.life.sleep()
+	requireLiveCopy(t, w, testBIN, tempDir)
 }

@@ -9,7 +9,7 @@
 - Outside facts: none. `vendor/github.com/ip2location` reads with `ReadAt` on the file it opened, so a handle keeps working while another one replaces it.
 
 ## Decisions
-- The deferred copy runs at the start of a pass of the existing `Updater` goroutine, through a `beforePass` callback of `dbsource.Start`.
+- The deferred copy runs at the end of a pass of the existing `Updater` goroutine, through a `afterPass` callback of `dbsource.Start`.
 - Rejected: a goroutine of its own. Two goroutines would publish handles, and Sleep and Close would have to join both.
 - "Copy still pending" is one flag set by `publish`, so a failed `copy`, a `deferred` start and a fallback to `path` are the same case.
 - The bundled file no longer goes first in any mode, so `seedFirst` disappears.
@@ -22,7 +22,7 @@
   By: explore
 - Q: What starts that goroutine when a `path` row has no `databaseAutoUpdateDir`?
   Rank: additive asked — Desired 5 copies `path` when the mode is set
-  Decision: resolved — a `beforePass` starts the loop even with nothing to watch. It also gives the 24h retry.
+  Decision: resolved — a `afterPass` starts the loop even with nothing to watch. It also gives the 24h retry.
   By: explore
 - Q: What happens to a config that still has `localCopy`?
   Rank: additive asked — Desired 8 removes it

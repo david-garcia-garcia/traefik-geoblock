@@ -468,10 +468,10 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
             $opened = Wait-StoredBINOpened -Count 4
             $opened.reason | Should -Be "init"
             $opened.path | Should -Match $script:StoredBIN
-            $copied = Wait-StoredBINOpened -Count 5
-            $copied.reason | Should -Be "copy"
-            $copied.path | Should -Match '^/tmp/bin_stored_\d+\.BIN$'
-            $copied.source_path | Should -Be $opened.path
+            $openedCopy = Wait-StoredBINOpened -Count 5
+            $openedCopy.reason | Should -Be "copy"
+            $openedCopy.path | Should -Match '^/tmp/bin_stored_\d+\.BIN$'
+            $openedCopy.source_path | Should -Be $opened.path
             Assert-BINCopyLookups
         }
     }

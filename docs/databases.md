@@ -134,8 +134,8 @@ databaseSources:
 - **Downloads use `deferred` by default.** Traefik starts at once, even with a very large file.
 - **A file in `path` is only copied when you set `copy` or `deferred`.** Bundled files are never copied.
 - A copy needs as much free space in the temporary folder as the file takes. `none` needs none, but on a network volume lookups read over the network until the system has cached the data.
-- After an update, `copy` and `deferred` keep the previous database until the new copy is ready.
-- If a copy fails, the plugin logs a warning, keeps reading the file it has open and tries again at the next daily check.
+- After an update, `copy` and `deferred` keep the previous database until the new copy is ready. With no database open yet, the download is used at once and copied afterwards.
+- If a copy fails, the plugin logs a warning, reads the file where it is stored and tries again at the next daily check.
 - The plugin never changes a file it already stored. Do not overwrite or truncate it from outside while Traefik runs.
 - Set the same value on every middleware that uses the same source. Different values open it twice.
 

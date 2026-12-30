@@ -32,11 +32,15 @@ With `deferred`, plugin creation SHALL open the stored file without waiting for 
 - **THEN** no temp copy remains and lookups fail
 
 ### Requirement: A failed copy is tried again
-When the copy of the live file fails, the wrapper SHALL keep reading the stored file, log a warning, leave no partial copy, and try again at the next keep-current pass. This SHALL apply to `copy` and `deferred`.
+When the copy of the live file fails, the wrapper SHALL keep reading the stored file, log a warning, leave no partial copy, and try again at the next keep-current pass. This SHALL apply to `copy` and `deferred`. When the copy of a newly stored file fails, or no database is open yet, the wrapper SHALL open that stored file in place and leave its copy pending.
 
 #### Scenario: Copy succeeds on a later pass
 - **WHEN** the first copy fails and a later pass can write it
 - **THEN** lookups succeed all along and the live path becomes the temp copy
+
+#### Scenario: First download
+- **WHEN** the first dated BIN arrives on a row with no database open
+- **THEN** lookups use the stored file at once, and its copy when it is written
 
 ### Requirement: Dated BIN opens ahead of the bundled file
 In every copy mode, initialize SHALL open a dated BIN, or its copy, ahead of the bundled `defaultFile`. When the dated BIN cannot be opened, initialize SHALL open `path`, else the bundled file.
@@ -67,6 +71,27 @@ Each published BIN SHALL log one `BIN opened` line with `path` (the file the SDK
 - **WHEN** a dated BIN is opened with `deferred`
 - **THEN** a line with `reason=init` has `path` equal to `source_path`
 - **AND** after the copy, a line with `reason=copy` has the temp copy as `path` and the same `source_path`
+
+## MODIFIED Requirements
+
+### Requirement: Init and hot-swap log size_bytes
+Each `BIN opened` line SHALL include `size_bytes` equal to the byte length of the opened file.
+
+#### Scenario: Init logs opened file size
+- **WHEN** a BIN is opened
+- **THEN** its `BIN opened` line includes `size_bytes` equal to that opened file’s size
+
+#### Scenario: Hot-swap logs opened file size
+- **WHEN** a BIN hot-swaps to a new file
+- **THEN** its `BIN opened` line includes `size_bytes` equal to that new opened file’s size
+
+### Requirement: BIN wrapper logger uses owner_plugin
+When the plugin opens a BIN wrapper, the wrapper logger SHALL include `owner_plugin` set to that middleware name and MUST NOT include `plugin`. `owner_plugin` is the middleware that created this singleton, not a claim that later binders are excluded.
+
+#### Scenario: First middleware is owner_plugin
+- **WHEN** plugin `New` for middleware `traefik-geoblock@kubernetescrd` opens a BIN
+- **THEN** `BIN opened` includes `owner_plugin=traefik-geoblock@kubernetescrd`
+- **AND** that line does not include `plugin=`
 
 ## REMOVED Requirements
 

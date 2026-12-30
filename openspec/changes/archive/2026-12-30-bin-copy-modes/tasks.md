@@ -2,7 +2,7 @@
 
 - [x] 1.1 `CopyMode` and its parser in `pkg/dbwrappers`; `BINConfig.Copy` instead of `OpenInPlace`
 - [x] 1.2 `lifecycle`: open in place or wait for the copy by mode, pending copy with retry, no seed first
-- [x] 1.3 `dbsource.Start` runs `beforePass` at the start of every pass, also with nothing to watch
+- [x] 1.3 `dbsource.Start` runs `afterPass` at the end of every pass, also with nothing to watch
 - [x] 1.4 A failed copy leaves no partial file
 
 ## 2. Configuration

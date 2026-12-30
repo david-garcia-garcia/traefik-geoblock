@@ -35,6 +35,9 @@ func disposeAfterGrace(closeReplaced func(), retire func()) {
 // is written.
 var lifecycleTestHoldPendingCopy func()
 
+// copyDatabaseFile writes a temp copy. Tests replace it to fail halfway.
+var copyDatabaseFile = fileutils.CopyUncached
+
 // databaseFormat is what the shared lifecycle needs from one database format. The
 // lifecycle decides which file is opened and when; the format decides how a handle
 // becomes live, what it replaces, and how it is disposed.
@@ -137,16 +140,21 @@ func (l *lifecycle) startupSeed(failed string) string {
 // chooseStartupTarget picks the file initialize opens for an already resolved path. Only
 // CopyFirst waits for a copy here; CopyDeferred leaves it to the keep-current loop.
 func (l *lifecycle) chooseStartupTarget(resolved string) openTarget {
-	inPlace := openTarget{openPath: resolved, sourcePath: resolved, reason: reasonInit}
 	if l.copyMode != CopyFirst || !l.wantsCopy(resolved) {
-		return inPlace
+		return openTarget{openPath: resolved, sourcePath: resolved, reason: reasonInit}
 	}
-	copied, err := l.createLocalCopy(resolved)
+	return l.copyTarget(resolved, reasonInit)
+}
+
+// copyTarget copies sourcePath and returns that copy as the file to open, or sourcePath itself
+// when the copy fails. publish then leaves the copy pending.
+func (l *lifecycle) copyTarget(sourcePath string, reason openReason) openTarget {
+	copied, err := l.createLocalCopy(sourcePath)
 	if err != nil {
-		l.logger.Warn("local copy failed, opening source", "error", err)
-		return inPlace
+		l.logger.Warn("local copy failed, opening the source", "source_path", sourcePath, "error", err)
+		return openTarget{openPath: sourcePath, sourcePath: sourcePath, reason: reason}
 	}
-	return openTarget{openPath: copied, sourcePath: resolved, localCopy: copied, reason: reasonInit}
+	return openTarget{openPath: copied, sourcePath: sourcePath, localCopy: copied, reason: reason}
 }
 
 // wantsCopy reports whether copyMode copies sourcePath: a dated catalog file unless the mode
@@ -174,13 +182,15 @@ func (l *lifecycle) finishPendingCopy() {
 		lifecycleTestHoldPendingCopy = nil
 		hold()
 	}
-	source := l.publishedSource
-	copied, err := l.createLocalCopy(source)
-	if err == nil {
-		_, err = l.publish(openTarget{openPath: copied, sourcePath: source, localCopy: copied, reason: reasonCopy})
-	}
+	sourcePath := l.publishedSource
+	copied, err := l.createLocalCopy(sourcePath)
 	if err != nil {
-		l.logger.Warn("local copy failed, still reading the source", "source_path", source, "error", err)
+		l.logger.Warn("local copy failed, still reading the source", "source_path", sourcePath, "error", err)
+		return
+	}
+	target := openTarget{openPath: copied, sourcePath: sourcePath, localCopy: copied, reason: reasonCopy}
+	if _, err := l.publish(target); err != nil {
+		l.logger.Warn("local copy cannot be opened, still reading the source", "source_path", sourcePath, "error", err)
 	}
 }
 
@@ -236,15 +246,16 @@ func (l *lifecycle) warnStaleVersion(version *dbutils.DBVersion) {
 		"age", age.Round(24*time.Hour))
 }
 
-// startUpdate starts the keep-current loop: write a pending copy of the live file, promote a
-// dated file already on disk, then GET when that file is older than MinAge. Each new file is
-// published as a hot swap.
+// startUpdate starts the keep-current loop: promote a dated file already on disk, GET when
+// that file is older than MinAge, then write the copy the live file still needs. Each new file
+// is published as a hot swap.
 func (l *lifecycle) startUpdate() {
-	var beforePass func()
-	if l.copyPending {
-		beforePass = l.finishPendingCopy
+	var afterPass func()
+	// With no directory no other file can arrive, so only a copy pending now needs the loop.
+	if l.copyPending || l.source.Dir != "" {
+		afterPass = l.finishPendingCopy
 	}
-	updater, err := dbsource.Start(l.source, l.logger, beforePass, func(path string, trigger dbsource.UpdateTrigger) {
+	updater, err := dbsource.Start(l.source, l.logger, afterPass, func(path string, trigger dbsource.UpdateTrigger) {
 		if path == "" || path == l.publishedSource {
 			return
 		}
@@ -259,21 +270,14 @@ func (l *lifecycle) startUpdate() {
 	l.updater = updater
 }
 
-// hotSwap replaces the live handle with newDatabasePath, through a temp copy unless
-// copyMode is CopyNone. trigger names the swap on the log line.
+// hotSwap replaces the live handle with newDatabasePath, through a temp copy unless copyMode
+// is CopyNone. With no live handle there is nothing to answer meanwhile, so the file opens in
+// place and its copy stays pending. trigger names the swap on the log line.
 func (l *lifecycle) hotSwap(newDatabasePath string, trigger dbsource.UpdateTrigger) error {
-	target := openTarget{
-		openPath:   newDatabasePath,
-		sourcePath: newDatabasePath,
-		reason:     updaterReason(trigger),
-	}
-	if l.copyMode != CopyNone {
-		copied, err := l.createLocalCopy(newDatabasePath)
-		if err != nil {
-			return err
-		}
-		target.openPath = copied
-		target.localCopy = copied
+	reason := updaterReason(trigger)
+	target := openTarget{openPath: newDatabasePath, sourcePath: newDatabasePath, reason: reason}
+	if l.copyMode != CopyNone && l.publishedSource != "" {
+		target = l.copyTarget(newDatabasePath, reason)
 	}
 	_, err := l.publish(target)
 	return err
@@ -310,7 +314,7 @@ func (l *lifecycle) createLocalCopy(sourcePath string) (string, error) {
 	tmpFile := filepath.Join(os.TempDir(), name)
 	start := time.Now()
 	// Lookups decide what is worth caching, not the copy.
-	direct, err := fileutils.CopyUncached(sourcePath, tmpFile, false)
+	direct, err := copyDatabaseFile(sourcePath, tmpFile, false)
 	if err != nil {
 		// A full disk leaves a partial file, and a later pass writes another one.
 		l.discardCopy(tmpFile)

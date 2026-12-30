@@ -36,29 +36,29 @@ const (
 )
 
 // Start builds an Updater and starts promote-and-GET when Dir and Key can watch Latest.
-// beforePass, when set, runs at the start of every pass in the same goroutine, and starts the
+// afterPass, when set, runs at the end of every pass in the same goroutine, and starts the
 // loop even with nothing to watch. A nil Updater means nothing to do. GET still requires URL.
-func Start(cfg Config, logger *slog.Logger, beforePass func(), onUpdate func(string, UpdateTrigger)) (*Updater, error) {
+func Start(cfg Config, logger *slog.Logger, afterPass func(), onUpdate func(string, UpdateTrigger)) (*Updater, error) {
 	u, err := newUpdater(cfg, logger)
 	if err != nil {
 		return nil, err
 	}
-	u.beforePass = beforePass
-	if !u.canWatchLatest() && beforePass == nil {
+	u.afterPass = afterPass
+	if !u.canWatchLatest() && afterPass == nil {
 		return nil, nil
 	}
 	u.Start(onUpdate)
 	return u, nil
 }
 
-// Updater promotes Latest on disk for one source, then GETs if that file is stale.
+// Updater promotes Latest on disk for one source, GETs if that file is stale, then runs afterPass.
 type Updater struct {
 	cfg    Config
 	logger *slog.Logger
 	ticker *time.Ticker
 	stop   chan struct{}
-	// beforePass runs at the start of every tick. Nil is nothing.
-	beforePass func()
+	// afterPass runs at the end of every pass. Nil is nothing.
+	afterPass func()
 	// exited is closed when Start's goroutine returns so Stop can join.
 	exited chan struct{}
 }
@@ -93,7 +93,7 @@ func (u *Updater) UpdateIfNeeded() (string, error) {
 	return UpdateIfNeeded(u.cfg, u.logger)
 }
 
-// Start runs one promote-and-GET pass now and again every 24h. onUpdate is called
+// Start runs one pass (promote, GET, afterPass) now and again every 24h. onUpdate is called
 // with a new path and the tick step that produced it.
 func (u *Updater) Start(onUpdate func(path string, trigger UpdateTrigger)) {
 	u.ticker = time.NewTicker(24 * time.Hour)
@@ -101,11 +101,11 @@ func (u *Updater) Start(onUpdate func(path string, trigger UpdateTrigger)) {
 	u.exited = make(chan struct{})
 	go func() {
 		defer close(u.exited)
-		u.tick(onUpdate)
+		u.pass(onUpdate)
 		for {
 			select {
 			case <-u.ticker.C:
-				u.tick(onUpdate)
+				u.pass(onUpdate)
 			case <-u.stop:
 				return
 			}
@@ -113,10 +113,16 @@ func (u *Updater) Start(onUpdate func(path string, trigger UpdateTrigger)) {
 	}()
 }
 
-func (u *Updater) tick(onUpdate func(path string, trigger UpdateTrigger)) {
-	if u.beforePass != nil {
-		u.beforePass()
+// pass is one tick and then afterPass, also when the tick stopped early.
+func (u *Updater) pass(onUpdate func(path string, trigger UpdateTrigger)) {
+	u.tick(onUpdate)
+	if u.afterPass != nil {
+		u.afterPass()
 	}
+}
+
+// tick promotes the newest dated file on disk, then GETs when that file is stale.
+func (u *Updater) tick(onUpdate func(path string, trigger UpdateTrigger)) {
 	// Promote a dated file already on disk (this pod or another writer). No GET.
 	latest, err := u.Latest()
 	if err != nil {

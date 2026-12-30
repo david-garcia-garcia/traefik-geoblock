@@ -78,6 +78,7 @@ func storedBINDir(t *testing.T) string {
 	return dir
 }
 
+// TestNew_Copy checks which file the row setting opens first.
 func TestNew_Copy(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -107,6 +108,7 @@ func TestNew_Copy(t *testing.T) {
 	}
 }
 
+// TestPrepare_Copy accepts copy on bin rows only, and only its three values.
 func TestPrepare_Copy(t *testing.T) {
 	bin := DatabaseSource{DatabaseType: dbsource.TypeBIN, Path: dbFilePath, FieldsPreconfigured: dbwrappers.PresetIP2LocationLite}
 	mmdb := DatabaseSource{DatabaseType: dbsource.TypeMMDB, Path: ipinfoFilePath, FieldsPreconfigured: dbwrappers.PresetIPinfoLite}

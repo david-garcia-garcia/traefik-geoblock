@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -123,5 +124,25 @@ func TestUpdater_NoWatchDirReturnsNil(t *testing.T) {
 	}
 	if u != nil {
 		t.Fatal("expected nil updater without Dir")
+	}
+}
+
+// TestUpdater_AfterPassRunsOnEveryPass proves the 24h passes run it too, after the promote.
+func TestUpdater_AfterPassRunsOnEveryPass(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "20260831_paid.BIN"), []byte("x"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	u, err := newUpdater(Config{Key: "paid", DatabaseType: TypeBIN, Dir: dir}, testLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var steps []string
+	u.afterPass = func() { steps = append(steps, "after") }
+	onUpdate := func(_ string, trigger UpdateTrigger) { steps = append(steps, string(trigger)) }
+	u.pass(onUpdate)
+	u.pass(onUpdate)
+	if got := strings.Join(steps, " "); got != "promote after promote after" {
+		t.Fatalf("steps: %s", got)
 	}
 }
