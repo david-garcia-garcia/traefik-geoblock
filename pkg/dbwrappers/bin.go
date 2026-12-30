@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -63,9 +62,6 @@ type BIN struct {
 	version *dbutils.DBVersion
 	// closed is set before Stop so a late publish cannot go live.
 	closed atomic.Bool
-	// caches are the lookup caches of this BIN by fields and size. See Cached.
-	cachesMu sync.Mutex
-	caches   map[string]*CachedBIN
 }
 
 const keyPrefixBIN = "bin:"

@@ -1,17 +1,20 @@
 package dbwrappers
 
 import (
+	"context"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	ip2loc "github.com/ip2location/ip2location-go/v9"
 
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbprovider"
 	"github.com/david-garcia-garcia/traefik-middleware-utilities/lru"
+	"github.com/david-garcia-garcia/traefik-middleware-utilities/reclaim"
 )
 
-// CachedBIN is a BIN behind an LRU of mapped Records by IP. Middlewares that open the same BIN
-// with the same fields and size share one, so the memory does not grow with each middleware.
+// CachedBIN is the chain LRU -> BIN of one middleware. The BIN and the LRU are each a shared
+// value of the process table; the BIN does not know about the LRU.
 type CachedBIN struct {
 	bin     *BIN
 	fields  FieldMap
@@ -25,25 +28,31 @@ type cachedRecord struct {
 	rec dbprovider.Record
 }
 
-// Cached returns the shared cache of this BIN for fields and maxEntries.
-func (w *BIN) Cached(fields FieldMap, maxEntries int) (*CachedBIN, error) {
-	key := rowDigest(map[string]Field(fields), maxEntries)
-	w.cachesMu.Lock()
-	// Yaegi recovers panics without exiting the process; a trailing Unlock would not run.
-	defer w.cachesMu.Unlock()
-	if cached := w.caches[key]; cached != nil {
-		return cached, nil
-	}
-	entries, err := lru.New(maxEntries)
+// OpenCachedBIN opens the shared BIN for cfg and, in front of it, the shared LRU for that BIN,
+// fields and maxEntries. Both are bound to ctx. logger is the reclaim table logger, like OpenBIN.
+func OpenCachedBIN(ctx context.Context, cfg BINConfig, fields FieldMap, maxEntries int, logger *slog.Logger) (*CachedBIN, error) {
+	bin, err := OpenBIN(ctx, cfg, logger)
 	if err != nil {
 		return nil, err
 	}
-	cached := &CachedBIN{bin: w, fields: fields, entries: entries}
-	if w.caches == nil {
-		w.caches = map[string]*CachedBIN{}
+	// The table shares only the LRU, not a CachedBIN: one that outlived its BIN would keep
+	// answering from the closed one.
+	entries, err := reclaim.OpenTyped[*lru.Cache](ctx, currentTable(), binCacheKey(cfg, fields, maxEntries), logger, func() (any, reclaim.Hooks, error) {
+		created, err := lru.New(maxEntries)
+		if err != nil {
+			return nil, reclaim.Hooks{}, err
+		}
+		return created, reclaim.Hooks{}, nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	w.caches[key] = cached
-	return cached, nil
+	return &CachedBIN{bin: bin, fields: fields, entries: entries}, nil
+}
+
+// binCacheKey is the process table key: the BIN's, then what decides the content of the LRU.
+func binCacheKey(cfg BINConfig, fields FieldMap, maxEntries int) string {
+	return "cache:" + binKey(cfg) + ":" + rowDigest(map[string]Field(fields), maxEntries)
 }
 
 // LookupRecord returns the kept Record for ip, or reads the BIN and keeps it. Errors are not kept.

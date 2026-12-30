@@ -1,6 +1,7 @@
 package dbwrappers
 
 import (
+	"context"
 	"encoding/binary"
 	"net/netip"
 	"os"
@@ -8,9 +9,12 @@ import (
 	"runtime"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbprovider"
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbsource"
+	"github.com/david-garcia-garcia/traefik-middleware-utilities/lru"
+	"github.com/david-garcia-garcia/traefik-middleware-utilities/reclaim"
 )
 
 func openTestBIN(tb testing.TB, path string) *BIN {
@@ -25,11 +29,11 @@ func openTestBIN(tb testing.TB, path string) *BIN {
 
 func testCache(tb testing.TB, w *BIN, preset string, maxEntries int) *CachedBIN {
 	tb.Helper()
-	cached, err := w.Cached(mustFields(tb, preset), maxEntries)
+	entries, err := lru.New(maxEntries)
 	if err != nil {
-		tb.Fatalf("Cached: %v", err)
+		tb.Fatalf("lru.New: %v", err)
 	}
-	return cached
+	return &CachedBIN{bin: w, fields: mustFields(tb, preset), entries: entries}
 }
 
 func requireCountry(t *testing.T, c *CachedBIN, ip, want string) {
@@ -111,21 +115,75 @@ func TestCachedBIN_ClosedFails(t *testing.T) {
 	}
 }
 
-func TestCachedBIN_SharedBySameFieldsAndSize(t *testing.T) {
-	w := openTestBIN(t, testBIN)
-	c := testCache(t, w, PresetIP2LocationLite, 10)
-	if testCache(t, w, PresetIP2LocationLite, 10) != c {
+func openCachedBIN(t *testing.T, ctx context.Context, fields FieldMap, maxEntries int) *CachedBIN {
+	t.Helper()
+	c, err := OpenCachedBIN(ctx, BINConfig{Source: dbsource.Config{Path: testBIN}}, fields, maxEntries, testLogger())
+	if err != nil {
+		t.Fatalf("OpenCachedBIN: %v", err)
+	}
+	return c
+}
+
+func TestOpenCachedBIN_SharedBySameFieldsAndSize(t *testing.T) {
+	Reset()
+	t.Cleanup(Reset)
+	ctx := holdCtx(t)
+	lite := mustFields(t, PresetIP2LocationLite)
+	c := openCachedBIN(t, ctx, lite, 10)
+	if openCachedBIN(t, ctx, lite, 10).entries != c.entries {
 		t.Fatal("same fields and size got another cache")
 	}
-	if testCache(t, w, PresetIP2LocationLite, 20) == c {
+	size := openCachedBIN(t, ctx, lite, 20)
+	if size.entries == c.entries {
 		t.Fatal("another size shares the cache")
 	}
-	other, err := w.Cached(FieldMap{"country_long": {Key: dbprovider.MetaCountryName}}, 10)
-	if err != nil {
-		t.Fatal(err)
+	fields := openCachedBIN(t, ctx, FieldMap{"country_long": {Key: dbprovider.MetaCountryName}}, 10)
+	if size.bin != c.bin || fields.bin != c.bin {
+		t.Fatal("the caches do not share the BIN")
 	}
 	requireCountry(t, c, "8.8.8.8", "US")
-	requireCountry(t, other, "8.8.8.8", "")
+	requireCountry(t, fields, "8.8.8.8", "")
+}
+
+// A reload may change the size while other middlewares keep the BIN open.
+func TestOpenCachedBIN_UnusedCacheLeavesBeforeItsBIN(t *testing.T) {
+	ResetWith(20 * time.Millisecond)
+	t.Cleanup(func() { ResetWith(reclaim.DefaultGrace) })
+	lite := mustFields(t, PresetIP2LocationLite)
+	kept := openCachedBIN(t, holdCtx(t), lite, 20)
+	ctx, cancel := context.WithCancel(context.Background())
+	old := openCachedBIN(t, ctx, lite, 10)
+	cancel()
+
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		// Each probe that still finds the old cache lets go of it at once.
+		probeCtx, probeDone := context.WithCancel(context.Background())
+		probe := openCachedBIN(t, probeCtx, lite, 10)
+		probeDone()
+		if probe.bin != kept.bin {
+			t.Fatal("the BIN was opened again")
+		}
+		if probe.entries != old.entries {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the unused cache is still in the table")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	requireCountry(t, kept, "8.8.8.8", "US")
+}
+
+// The LRU may outlive its BIN: the next BIN must not get answers of the closed one.
+func TestCachedBIN_CacheOutlivesBIN(t *testing.T) {
+	first := openTestBIN(t, testBIN)
+	c := testCache(t, first, PresetIP2LocationLite, 10)
+	requireCountry(t, c, "8.8.8.8", "US")
+	markCached(t, c, "8.8.8.8")
+	first.Close()
+	next := &CachedBIN{bin: openTestBIN(t, testBIN), fields: c.fields, entries: c.entries}
+	requireCountry(t, next, "8.8.8.8", "US")
 }
 
 func TestCachedBIN_Concurrent(t *testing.T) {
@@ -235,7 +293,6 @@ func BenchmarkBIN_CacheMemory(b *testing.B) {
 	ips := benchIPs()
 	benchBINs(b, func(b *testing.B, w *BIN, preset string) {
 		for i := 0; i < b.N; i++ {
-			w.caches = nil
 			before := heapInUse()
 			c := testCache(b, w, preset, benchEntries)
 			for _, ip := range ips {

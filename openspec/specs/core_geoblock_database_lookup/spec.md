@@ -115,7 +115,7 @@ The format-wrapper package SHALL expose one BIN wrapper and one MMDB wrapper. IP
 - **AND** closing one merged Lookup does not make the other Lookup fail
 
 ### Requirement: A bin row may keep lookups in memory
-`databaseSources.<name>.cacheMaxEntries` SHALL default to 0, which is no cache. When it is positive on a `bin` row, the plugin SHALL keep up to that many lookups by IP and evict the least recently used one. Middlewares that share the BIN with the same fields and size SHALL share the cache. A lookup answered by a replaced file MUST NOT be served after a hot-swap. Errors MUST NOT be kept. Creation SHALL fail when the value is negative, or not 0 on a row that is not `bin`.
+`databaseSources.<name>.cacheMaxEntries` SHALL default to 0, which is no cache. When it is positive on a `bin` row, the plugin SHALL keep up to that many lookups by IP and evict the least recently used one. Middlewares that share the BIN with the same fields and size SHALL share the cache. A cache that no middleware uses SHALL be released after grace, also while its BIN stays open. A lookup answered by a replaced file MUST NOT be served after a hot-swap. Errors MUST NOT be kept. Creation SHALL fail when the value is negative, or not 0 on a row that is not `bin`.
 
 #### Scenario: Repeated IP
 - **WHEN** the same IP is looked up twice on a `bin` row with `cacheMaxEntries: 100000`
@@ -124,6 +124,11 @@ The format-wrapper package SHALL expose one BIN wrapper and one MMDB wrapper. IP
 #### Scenario: New file
 - **WHEN** a newer BIN replaces the live one
 - **THEN** the next lookup of a kept IP reads the newer file
+
+#### Scenario: Size changed in a reload
+- **WHEN** no middleware uses a cache any more and another one keeps its BIN open
+- **THEN** that cache is released after grace
+- **AND** the BIN is not opened again
 
 #### Scenario: Other database type
 - **WHEN** `cacheMaxEntries` is 100000 on an `mmdb` or `http` row

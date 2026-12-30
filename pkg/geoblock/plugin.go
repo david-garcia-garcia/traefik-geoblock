@@ -333,7 +333,7 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 		return dbprovider.Bind(source.LookupRecord), nil
 	case dbsource.TypeBIN:
 		src := catalogSource(cfg, key, dbsource.TypeBIN)
-		bin, err := dbwrappers.OpenBIN(ctx, dbwrappers.BINConfig{
+		binCfg := dbwrappers.BINConfig{
 			Dir:             cfg.DatabaseAutoUpdateDir,
 			Source:          src,
 			DefaultFileName: src.DefaultFileName,
@@ -343,19 +343,20 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 			OwnerPlugin:     ownerName,
 			OwnerLevel:      cfg.LogLevel,
 			OwnerFormat:     cfg.LogFormat,
-		}, logger)
-		if err != nil {
-			return nil, err
 		}
 		fields := entry.bound
 		if entry.CacheMaxEntries > 0 {
-			cached, err := bin.Cached(fields, entry.CacheMaxEntries)
+			cached, err := dbwrappers.OpenCachedBIN(ctx, binCfg, fields, entry.CacheMaxEntries, logger)
 			if err != nil {
 				return nil, err
 			}
 			return dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 				return cached.LookupRecord(ip)
 			}), nil
+		}
+		bin, err := dbwrappers.OpenBIN(ctx, binCfg, logger)
+		if err != nil {
+			return nil, err
 		}
 		return dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 			return bin.LookupRecord(ip, fields)
