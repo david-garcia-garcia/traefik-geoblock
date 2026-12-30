@@ -36,7 +36,7 @@ func disposeAfterGrace(closeReplaced func(), retire func()) {
 var lifecycleTestHoldPendingCopy func()
 
 // copyDatabaseFile writes a temp copy. Tests replace it to fail halfway.
-var copyDatabaseFile = fileutils.CopyUncached
+var copyDatabaseFile = fileutils.Copy
 
 // databaseFormat is what the shared lifecycle needs from one database format. The
 // lifecycle decides which file is opened and when; the format decides how a handle
@@ -313,15 +313,12 @@ func (l *lifecycle) createLocalCopy(sourcePath string) (string, error) {
 	name := copyName(l.source.DatabaseType, fileToken(l.source.Key), time.Now().UnixNano())
 	tmpFile := filepath.Join(os.TempDir(), name)
 	start := time.Now()
-	// Lookups decide what is worth caching, not the copy.
-	direct, err := copyDatabaseFile(sourcePath, tmpFile, false)
-	if err != nil {
+	if err := copyDatabaseFile(sourcePath, tmpFile, false); err != nil {
 		// A full disk leaves a partial file, and a later pass writes another one.
 		l.discardCopy(tmpFile)
 		return "", fmt.Errorf("failed to create local copy: %w", err)
 	}
-	// direct false means the copy went through the page cache.
-	l.logger.Info(l.subject+" copied", "source_path", sourcePath, "path", tmpFile, "direct", direct,
+	l.logger.Info(l.subject+" copied", "source_path", sourcePath, "path", tmpFile,
 		"duration_ms", time.Since(start).Milliseconds())
 	return tmpFile, nil
 }

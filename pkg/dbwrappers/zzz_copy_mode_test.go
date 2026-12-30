@@ -217,11 +217,11 @@ func TestBIN_BundledFileIsNotCopied(t *testing.T) {
 func failCopies(t *testing.T) (restore func()) {
 	t.Helper()
 	working := copyDatabaseFile
-	copyDatabaseFile = func(_, dst string, _ bool) (bool, error) {
+	copyDatabaseFile = func(_, dst string, _ bool) error {
 		if err := os.WriteFile(dst, []byte("partial"), 0600); err != nil {
-			return false, err
+			return err
 		}
-		return false, errors.New("disk full")
+		return errors.New("disk full")
 	}
 	restore = func() { copyDatabaseFile = working }
 	t.Cleanup(restore)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"net"
+	"os"
 	"strconv"
 	"sync/atomic"
 	"time"
@@ -17,7 +18,6 @@ import (
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbprovider"
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbsource"
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/dbutils"
-	"github.com/david-garcia-garcia/traefik-geoblock/pkg/fileutils"
 	"github.com/david-garcia-garcia/traefik-geoblock/pkg/logging"
 	"github.com/david-garcia-garcia/traefik-middleware-utilities/reclaim"
 )
@@ -116,8 +116,7 @@ func mmdbSourceCfg(cfg MMDBConfig) dbsource.Config {
 // reader it replaces is Closed after a read grace; only then may the file that reader
 // was given be removed. MMDB has no version header: the catalog file name carries the date.
 func (w *MMDB) publishFile(path, sourcePath string, retire func()) (*dbutils.DBVersion, bool, error) {
-	// The reader keeps its own copy of the bytes, so the file is not worth caching.
-	buf, err := fileutils.ReadFileUncached(path)
+	buf, err := os.ReadFile(path)
 	if err != nil {
 		return nil, false, fmt.Errorf("failed to read MMDB %s: %w", path, err)
 	}

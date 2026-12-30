@@ -14,4 +14,4 @@ The write predates this change and is outside the request. Found by reading the 
 An instance can fail to open the file, or read a truncated one, until its next daily check.
 
 ## Context
-`pkg/dbsource/update.go` `Update`: `CopyUncached(tmpPath, finalPath)`. Writing next to it under a name `Latest` does not match, then `os.Rename`, would close the gap.
+`pkg/dbsource/update.go` `Update`: `Copy(tmpPath, finalPath)`. Writing next to it under a name `Latest` does not match, then `os.Rename`, would close the gap.
