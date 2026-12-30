@@ -28,18 +28,17 @@ type cachedRecord struct {
 	rec dbprovider.Record
 }
 
-// OpenCachedBIN returns the shared CachedBIN for cfg, fields and maxEntries and binds ctx on the
-// process table. logger is the reclaim table logger, like OpenBIN.
-func OpenCachedBIN(ctx context.Context, cfg BINConfig, fields FieldMap, maxEntries int, logger *slog.Logger) (*CachedBIN, error) {
-	return reclaim.OpenTyped[*CachedBIN](ctx, currentTable(), cachedBINKey(cfg, fields, maxEntries), logger, func() (any, reclaim.Hooks, error) {
-		entries, err := lru.New(maxEntries)
+// openCachedBIN returns the shared CachedBIN for cfg and fields and binds ctx on the process table.
+func openCachedBIN(ctx context.Context, cfg BINConfig, fields FieldMap, logger *slog.Logger) (*CachedBIN, error) {
+	return reclaim.OpenTyped[*CachedBIN](ctx, currentTable(), cachedBINKey(cfg, fields), logger, func() (any, reclaim.Hooks, error) {
+		entries, err := lru.New(cfg.CacheMaxEntries)
 		if err != nil {
 			return nil, reclaim.Hooks{}, err
 		}
 		// The BIN is bound to this CachedBIN, not to the middleware that creates it: others may
 		// still use it when that one is gone.
 		binCtx, releaseBIN := context.WithCancel(context.Background())
-		bin, err := OpenBIN(binCtx, cfg, logger)
+		bin, err := openBINFile(binCtx, cfg, logger)
 		if err != nil {
 			releaseBIN()
 			return nil, reclaim.Hooks{}, err
@@ -49,8 +48,8 @@ func OpenCachedBIN(ctx context.Context, cfg BINConfig, fields FieldMap, maxEntri
 }
 
 // cachedBINKey is the process table key: the BIN's, then what decides the content of the LRU.
-func cachedBINKey(cfg BINConfig, fields FieldMap, maxEntries int) string {
-	return "cached-" + binKey(cfg) + ":" + rowDigest(map[string]Field(fields), maxEntries)
+func cachedBINKey(cfg BINConfig, fields FieldMap) string {
+	return "cached-" + binKey(cfg) + ":" + rowDigest(map[string]Field(fields), cfg.CacheMaxEntries)
 }
 
 // LookupRecord returns the kept Record for ip, or reads the BIN and keeps it. Errors are not kept.

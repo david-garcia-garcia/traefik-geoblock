@@ -38,6 +38,9 @@ type BINConfig struct {
 	MinAge          time.Duration
 	// OpenInPlace opens a dated catalog file where it is instead of through a temp copy.
 	OpenInPlace bool
+	// CacheMaxEntries is how many lookups to keep in memory; 0 is no cache. Omitted from the
+	// share hash: rows with and without cache read the same open file.
+	CacheMaxEntries int `json:"-"`
 	// OwnerPlugin is the creating middleware name on BIN log lines. Omitted from the share hash.
 	OwnerPlugin string `json:"-"`
 	// OwnerLevel is the log level for that owner logger. Omitted from the share hash.
@@ -71,9 +74,30 @@ func binKey(cfg BINConfig) string {
 	return keyPrefixBIN + cfg.Source.Key + ":" + configHash(cfg)
 }
 
-// OpenBIN returns the singleton BIN for cfg and binds ctx on the process table.
-// logger is the reclaim table logger. Wrapper lines use NewOwner when OwnerPlugin is set.
-func OpenBIN(ctx context.Context, cfg BINConfig, logger *slog.Logger) (*BIN, error) {
+// OpenBIN returns the lookup of fields in the shared BIN for cfg, from memory when
+// cfg.CacheMaxEntries says so, and binds ctx on the process table. logger is the reclaim table
+// logger. Wrapper lines use NewOwner when OwnerPlugin is set.
+func OpenBIN(ctx context.Context, cfg BINConfig, fields FieldMap, logger *slog.Logger) (dbprovider.Provider, error) {
+	if cfg.CacheMaxEntries > 0 {
+		cached, err := openCachedBIN(ctx, cfg, fields, logger)
+		if err != nil {
+			return nil, err
+		}
+		return dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
+			return cached.LookupRecord(ip)
+		}), nil
+	}
+	bin, err := openBINFile(ctx, cfg, logger)
+	if err != nil {
+		return nil, err
+	}
+	return dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
+		return bin.LookupRecord(ip, fields)
+	}), nil
+}
+
+// openBINFile returns the singleton BIN for cfg and binds ctx on the process table.
+func openBINFile(ctx context.Context, cfg BINConfig, logger *slog.Logger) (*BIN, error) {
 	key := binKey(cfg)
 	wrap := logger
 	if cfg.OwnerPlugin != "" {

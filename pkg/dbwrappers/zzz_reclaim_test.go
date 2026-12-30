@@ -102,9 +102,9 @@ func TestOpenBIN_SameHashReclaimKeepsTicker(t *testing.T) {
 		MinAge: 365 * 24 * time.Hour,
 	}
 	ctx1, cancel1 := context.WithCancel(context.Background())
-	a, err := OpenBIN(ctx1, cfg, testLogger())
+	a, err := openBINFile(ctx1, cfg, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	if a.life.updater == nil {
 		t.Fatal("expected keep-current loop")
@@ -112,9 +112,9 @@ func TestOpenBIN_SameHashReclaimKeepsTicker(t *testing.T) {
 	cancel1()
 	ctx2, cancel2 := context.WithCancel(context.Background())
 	defer cancel2()
-	b, err := OpenBIN(ctx2, cfg, testLogger())
+	b, err := openBINFile(ctx2, cfg, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN reclaim: %v", err)
+		t.Fatalf("openBINFile reclaim: %v", err)
 	}
 	if a != b {
 		t.Fatal("expected same wrapper")
@@ -175,7 +175,7 @@ func TestOpenBIN_HashChangeDisposesOld(t *testing.T) {
 	}
 	spy := slog.New(h)
 	ctx1, cancel1 := context.WithCancel(context.Background())
-	h1, err := OpenBIN(ctx1, cfg1, spy)
+	h1, err := openBINFile(ctx1, cfg1, spy)
 	if err != nil {
 		t.Fatalf("H1: %v", err)
 	}
@@ -185,7 +185,7 @@ func TestOpenBIN_HashChangeDisposesOld(t *testing.T) {
 	cancel1()
 	ctx2, cancel2 := context.WithCancel(context.Background())
 	defer cancel2()
-	h2, err := OpenBIN(ctx2, cfg2, spy)
+	h2, err := openBINFile(ctx2, cfg2, spy)
 	if err != nil {
 		t.Fatalf("H2: %v", err)
 	}

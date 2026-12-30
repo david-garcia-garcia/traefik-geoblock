@@ -115,11 +115,11 @@ func TestCachedBIN_ClosedFails(t *testing.T) {
 	}
 }
 
-func openCachedBIN(t *testing.T, ctx context.Context, fields FieldMap, maxEntries int) *CachedBIN {
+func mustOpenCachedBIN(t *testing.T, ctx context.Context, fields FieldMap, maxEntries int) *CachedBIN {
 	t.Helper()
-	c, err := OpenCachedBIN(ctx, BINConfig{Source: dbsource.Config{Path: testBIN}}, fields, maxEntries, testLogger())
+	c, err := openCachedBIN(ctx, BINConfig{Source: dbsource.Config{Path: testBIN}, CacheMaxEntries: maxEntries}, fields, testLogger())
 	if err != nil {
-		t.Fatalf("OpenCachedBIN: %v", err)
+		t.Fatalf("openCachedBIN: %v", err)
 	}
 	return c
 }
@@ -129,17 +129,21 @@ func TestOpenCachedBIN_SharedBySameFieldsAndSize(t *testing.T) {
 	t.Cleanup(Reset)
 	ctx := holdCtx(t)
 	lite := mustFields(t, PresetIP2LocationLite)
-	c := openCachedBIN(t, ctx, lite, 10)
-	if openCachedBIN(t, ctx, lite, 10) != c {
+	c := mustOpenCachedBIN(t, ctx, lite, 10)
+	if mustOpenCachedBIN(t, ctx, lite, 10) != c {
 		t.Fatal("same fields and size got another cache")
 	}
-	size := openCachedBIN(t, ctx, lite, 20)
+	size := mustOpenCachedBIN(t, ctx, lite, 20)
 	if size == c {
 		t.Fatal("another size shares the cache")
 	}
-	fields := openCachedBIN(t, ctx, FieldMap{"country_long": {Key: dbprovider.MetaCountryName}}, 10)
-	if size.bin != c.bin || fields.bin != c.bin {
-		t.Fatal("the caches do not share the BIN")
+	fields := mustOpenCachedBIN(t, ctx, FieldMap{"country_long": {Key: dbprovider.MetaCountryName}}, 10)
+	direct, err := openBINFile(ctx, BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.bin != direct || size.bin != direct || fields.bin != direct {
+		t.Fatal("the file is open more than once")
 	}
 	requireCountry(t, c, "8.8.8.8", "US")
 	requireCountry(t, fields, "8.8.8.8", "")
@@ -160,16 +164,16 @@ func TestOpenCachedBIN_UnusedCacheLeavesBeforeItsBIN(t *testing.T) {
 	ResetWith(20 * time.Millisecond)
 	t.Cleanup(func() { ResetWith(reclaim.DefaultGrace) })
 	lite := mustFields(t, PresetIP2LocationLite)
-	kept := openCachedBIN(t, holdCtx(t), lite, 20)
+	kept := mustOpenCachedBIN(t, holdCtx(t), lite, 20)
 	ctx, cancel := context.WithCancel(context.Background())
-	old := openCachedBIN(t, ctx, lite, 10)
+	old := mustOpenCachedBIN(t, ctx, lite, 10)
 	cancel()
 	eventually(t, "the unused cache leaves", func() bool {
 		time.Sleep(100 * time.Millisecond)
 		// A probe that still finds the old cache lets go of it at once.
 		probeCtx, probeDone := context.WithCancel(context.Background())
 		defer probeDone()
-		return openCachedBIN(t, probeCtx, lite, 10) != old
+		return mustOpenCachedBIN(t, probeCtx, lite, 10) != old
 	})
 	if kept.bin != old.bin || kept.bin.closed.Load() {
 		t.Fatal("the BIN did not stay open")
@@ -182,10 +186,10 @@ func TestOpenCachedBIN_HoldsItsBIN(t *testing.T) {
 	t.Cleanup(func() { ResetWith(reclaim.DefaultGrace) })
 	lite := mustFields(t, PresetIP2LocationLite)
 	creator, creatorGone := context.WithCancel(context.Background())
-	c := openCachedBIN(t, creator, lite, 10)
+	c := mustOpenCachedBIN(t, creator, lite, 10)
 	last, lastGone := context.WithCancel(context.Background())
 	defer lastGone()
-	if openCachedBIN(t, last, lite, 10) != c {
+	if mustOpenCachedBIN(t, last, lite, 10) != c {
 		t.Fatal("got another cache")
 	}
 	creatorGone()
@@ -195,6 +199,74 @@ func TestOpenCachedBIN_HoldsItsBIN(t *testing.T) {
 	}
 	lastGone()
 	eventually(t, "the BIN closes after its cache", c.bin.closed.Load)
+}
+
+// Middlewares with and without cache, of several fields and sizes, come and go over one file. A
+// lookup must never fail while its middleware lives, and nothing may stay open after the last one.
+func TestOpenBIN_MixedSettingsComeAndGo(t *testing.T) {
+	ResetWith(time.Millisecond)
+	t.Cleanup(func() { ResetWith(reclaim.DefaultGrace) })
+	fieldMaps := []FieldMap{mustFields(t, PresetIP2LocationLite), {"country_short": {Key: dbprovider.MetaCountry}}}
+	open := func(ctx context.Context, n int) (dbprovider.Provider, error) {
+		cfg := BINConfig{Source: dbsource.Config{Path: testBIN}, CacheMaxEntries: n % 3 * 10}
+		return OpenBIN(ctx, cfg, fieldMaps[n%2], testLogger())
+	}
+	var wg sync.WaitGroup
+	for worker := 0; worker < 8; worker++ {
+		wg.Add(1)
+		go func(worker int) {
+			defer wg.Done()
+			for i := 0; i < 60; i++ {
+				ctx, cancel := context.WithCancel(context.Background())
+				lookup, err := open(ctx, worker+i)
+				if err != nil {
+					cancel()
+					t.Errorf("OpenBIN: %v", err)
+					return
+				}
+				// Longer than the grace at times, so units also end and are created again.
+				for n := 0; n < 3; n++ {
+					if rec, err := lookup.Lookup(ctx, "8.8.8.8"); err != nil || rec.Country != "US" {
+						t.Errorf("settings %d: country=%q err=%v", (worker+i)%6, rec.Country, err)
+					}
+					time.Sleep(time.Duration(i%3) * time.Millisecond)
+				}
+				cancel()
+			}
+		}(worker)
+	}
+	wg.Wait()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	last := mustOpenCachedBIN(t, ctx, fieldMaps[0], 10)
+	cancel()
+	eventually(t, "the file closes after the last middleware", last.bin.closed.Load)
+}
+
+func TestOpenBIN_CacheOfMissingFileFailsAndCanRetry(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "later.BIN")
+	// After TempDir: Windows does not remove a file that is still open.
+	Reset()
+	t.Cleanup(Reset)
+	cfg := BINConfig{Source: dbsource.Config{Path: path}, CacheMaxEntries: 10}
+	fields := mustFields(t, PresetIP2LocationLite)
+	if _, err := OpenBIN(holdCtx(t), cfg, fields, testLogger()); err == nil {
+		t.Fatal("want an error")
+	}
+	content, err := os.ReadFile(testBIN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, content, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	lookup, err := OpenBIN(holdCtx(t), cfg, fields, testLogger())
+	if err != nil {
+		t.Fatalf("OpenBIN once the file is there: %v", err)
+	}
+	if rec, err := lookup.Lookup(context.Background(), "8.8.8.8"); err != nil || rec.Country != "US" {
+		t.Fatalf("country=%q err=%v", rec.Country, err)
+	}
 }
 
 func TestCachedBIN_Concurrent(t *testing.T) {

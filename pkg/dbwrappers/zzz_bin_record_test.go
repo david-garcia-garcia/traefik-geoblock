@@ -21,9 +21,9 @@ func TestBIN_LookupWithoutASN(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
 
-	bin, err := OpenBIN(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
+	bin, err := openBINFile(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	rec, err := bin.LookupRecord("8.8.8.8", mustFields(t, PresetIP2Location))
 	if err != nil {
@@ -46,9 +46,9 @@ func TestBIN_LookupDB8(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
 
-	bin, err := OpenBIN(holdCtx(t), BINConfig{Source: dbsource.Config{Path: db8}}, testLogger())
+	bin, err := openBINFile(holdCtx(t), BINConfig{Source: dbsource.Config{Path: db8}}, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	rec, err := bin.LookupRecord("8.8.8.8", mustFields(t, PresetIP2Location))
 	if err != nil {
@@ -70,13 +70,13 @@ func TestBIN_CloseDoesNotBreakSharedWrapper(t *testing.T) {
 	t.Cleanup(Reset)
 
 	cfg := BINConfig{Source: dbsource.Config{Path: testBIN}}
-	first, err := OpenBIN(holdCtx(t), cfg, testLogger())
+	first, err := openBINFile(holdCtx(t), cfg, testLogger())
 	if err != nil {
-		t.Fatalf("first OpenBIN: %v", err)
+		t.Fatalf("first openBINFile: %v", err)
 	}
-	second, err := OpenBIN(holdCtx(t), cfg, testLogger())
+	second, err := openBINFile(holdCtx(t), cfg, testLogger())
 	if err != nil {
-		t.Fatalf("second OpenBIN: %v", err)
+		t.Fatalf("second openBINFile: %v", err)
 	}
 	if err := dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
 		return first.LookupRecord(ip, mustFields(t, PresetIP2Location))
@@ -131,7 +131,7 @@ func TestBIN_DownloadThroughComponent(t *testing.T) {
 		t.Errorf("dated name: %s", path)
 	}
 
-	bin, err := OpenBIN(holdCtx(t), BINConfig{
+	bin, err := openBINFile(holdCtx(t), BINConfig{
 		Dir: dir,
 		Source: dbsource.Config{
 			Key:          "litezip",
@@ -139,7 +139,7 @@ func TestBIN_DownloadThroughComponent(t *testing.T) {
 		},
 	}, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	rec, err := bin.LookupRecord("8.8.8.8", mustFields(t, PresetIP2Location))
 	if err != nil || rec.Country != "US" {
@@ -151,9 +151,9 @@ func TestBIN_UnknownCountryIsEmptySoCombinedCanFill(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
 
-	bin, err := OpenBIN(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
+	bin, err := openBINFile(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	miss, err := bin.LookupRecord("203.0.113.7", mustFields(t, PresetIP2Location))
 	if err != nil {
@@ -184,9 +184,9 @@ func TestBIN_FieldsAsnOnlyDoesNotWriteCountry(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
 
-	bin, err := OpenBIN(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
+	bin, err := openBINFile(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	rec, err := bin.LookupRecord("8.8.8.8", mustFields(t, PresetIP2LocationASN))
 	if err != nil {
@@ -219,13 +219,13 @@ func TestBIN_LookupWithASNFile(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
 
-	geo, err := OpenBIN(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
+	geo, err := openBINFile(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
 	if err != nil {
-		t.Fatalf("geo OpenBIN: %v", err)
+		t.Fatalf("geo openBINFile: %v", err)
 	}
-	asn, err := OpenBIN(holdCtx(t), BINConfig{Source: dbsource.Config{Path: asnPath}}, testLogger())
+	asn, err := openBINFile(holdCtx(t), BINConfig{Source: dbsource.Config{Path: asnPath}}, testLogger())
 	if err != nil {
-		t.Fatalf("asn OpenBIN: %v", err)
+		t.Fatalf("asn openBINFile: %v", err)
 	}
 	merged := dbprovider.NewCombined([]dbprovider.Named{
 		{Key: "geo", Provider: dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
@@ -272,9 +272,9 @@ func TestBIN_LiteDB1CoordinatesEmpty(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
 
-	bin, err := OpenBIN(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
+	bin, err := openBINFile(holdCtx(t), BINConfig{Source: dbsource.Config{Path: testBIN}}, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	// The generic preset maps coordinates; DB1 has no column, so Get_all returns 0,0.
 	rec, err := bin.LookupRecord("8.8.8.8", mustFields(t, PresetIP2Location))

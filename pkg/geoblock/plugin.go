@@ -333,34 +333,18 @@ func openCatalogRow(ctx context.Context, cfg *Config, key, ownerName string, log
 		return dbprovider.Bind(source.LookupRecord), nil
 	case dbsource.TypeBIN:
 		src := catalogSource(cfg, key, dbsource.TypeBIN)
-		binCfg := dbwrappers.BINConfig{
+		return dbwrappers.OpenBIN(ctx, dbwrappers.BINConfig{
 			Dir:             cfg.DatabaseAutoUpdateDir,
 			Source:          src,
 			DefaultFileName: src.DefaultFileName,
 			AllowMissing:    catalogAllowsMissing(src),
 			MinAge:          dbwrappers.DefaultBINMinAge,
 			OpenInPlace:     entry.LocalCopy != nil && !*entry.LocalCopy,
+			CacheMaxEntries: entry.CacheMaxEntries,
 			OwnerPlugin:     ownerName,
 			OwnerLevel:      cfg.LogLevel,
 			OwnerFormat:     cfg.LogFormat,
-		}
-		fields := entry.bound
-		if entry.CacheMaxEntries > 0 {
-			cached, err := dbwrappers.OpenCachedBIN(ctx, binCfg, fields, entry.CacheMaxEntries, logger)
-			if err != nil {
-				return nil, err
-			}
-			return dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
-				return cached.LookupRecord(ip)
-			}), nil
-		}
-		bin, err := dbwrappers.OpenBIN(ctx, binCfg, logger)
-		if err != nil {
-			return nil, err
-		}
-		return dbprovider.Bind(func(_ context.Context, ip string) (dbprovider.Record, error) {
-			return bin.LookupRecord(ip, fields)
-		}), nil
+		}, entry.bound, logger)
 	case dbsource.TypeMMDB:
 		src := catalogSource(cfg, key, dbsource.TypeMMDB)
 		mmdb, err := dbwrappers.OpenMMDB(ctx, dbwrappers.MMDBConfig{

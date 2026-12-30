@@ -81,7 +81,7 @@ func TestOpenBIN_DelayedDownloadAfterClose(t *testing.T) {
 	}
 	const catalogKey = "delayed-bin"
 	rawURL, held, release := holdDownload(t, body, "/db.BIN")
-	w, err := OpenBIN(holdCtx(t), BINConfig{
+	w, err := openBINFile(holdCtx(t), BINConfig{
 		Dir: t.TempDir(),
 		Source: dbsource.Config{
 			Path:         testBIN,
@@ -92,7 +92,7 @@ func TestOpenBIN_DelayedDownloadAfterClose(t *testing.T) {
 		},
 	}, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	waitHeld(t, held)
 	closeWhileHeld(t, w.Close, release)
@@ -143,11 +143,11 @@ func TestOpenBIN_HotSwapAfterClose(t *testing.T) {
 	Reset()
 	t.Cleanup(Reset)
 	const catalogKey = "swap-after-close-bin"
-	w, err := OpenBIN(holdCtx(t), BINConfig{
+	w, err := openBINFile(holdCtx(t), BINConfig{
 		Source: dbsource.Config{Path: testBIN, Key: catalogKey},
 	}, testLogger())
 	if err != nil {
-		t.Fatalf("OpenBIN: %v", err)
+		t.Fatalf("openBINFile: %v", err)
 	}
 	w.Close()
 	if err := w.life.hotSwap(testBIN, dbsource.TriggerPromote); err != nil {

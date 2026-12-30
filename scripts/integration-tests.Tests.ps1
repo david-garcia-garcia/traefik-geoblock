@@ -476,6 +476,78 @@ Describe "Traefik Geoblock Plugin Integration Tests" {
         }
     }
 
+    Context "BIN shared by middlewares with other cache settings" {
+        # The source is called binshare, so its keys are bin:binshare:* and cached-bin:binshare:*.
+        BeforeAll {
+            function Get-BinShareKeys([string]$Msg, [string]$Prefix) {
+                return @(Get-ReclaimLogEvents | Where-Object { $_.Msg -eq $Msg -and $_.Key -like "${Prefix}:binshare:*" } |
+                    ForEach-Object { $_.Key })
+            }
+
+            function Assert-BinShareLookups([string[]]$Paths) {
+                foreach ($path in $Paths) {
+                    foreach ($round in 1..2) {
+                        $german = Invoke-TestRequest -Uri "$script:BaseUrl/$path" -Headers @{ "X-Real-IP" = $script:TestIPs.German_IP }
+                        $german.StatusCode | Should -Be 200 -Because "$path allows DE, round $round"
+                        $german.Content | Should -Match "X-Ipcountry: DE"
+                        $us = Invoke-TestRequest -Uri "$script:BaseUrl/$path" -Headers @{ "X-Real-IP" = $script:TestIPs.US_Google_DNS }
+                        $us.StatusCode | Should -Be 403 -Because "$path blocks US, round $round"
+                    }
+                }
+            }
+
+            function Invoke-RepoCompose {
+                Push-Location (Split-Path $PSScriptRoot -Parent)
+                try {
+                    docker compose @args
+                    if ($LASTEXITCODE -ne 0) { throw "docker compose $args failed" }
+                }
+                finally { Pop-Location }
+            }
+
+            $script:BinShareStable = @("binshare-one", "binshare-two", "binshare-direct")
+        }
+
+        It "Should open the file once and keep one cache for each size" {
+            Assert-BinShareLookups ($script:BinShareStable + "binshare-other")
+            (Get-BinShareKeys reclaim_put bin).Count | Should -Be 1 -Because "all four read one open file"
+            $caches = Get-BinShareKeys reclaim_put cached-bin
+            $caches.Count | Should -Be 2 -Because "two middlewares have the same cache settings and one has another size"
+            @($caches | Select-Object -Unique).Count | Should -Be 2
+        }
+
+        It "Should release only the replaced cache when a reload changes its size" {
+            $before = Get-BinShareKeys reclaim_put cached-bin
+            $env:BINSHARE_SIZE = "3000"
+            try { Invoke-RepoCompose up -d --no-deps --force-recreate whoami-binshare-other }
+            finally { Remove-Item Env:BINSHARE_SIZE }
+
+            $deadline = (Get-Date).AddSeconds(60)
+            do {
+                Assert-BinShareLookups $script:BinShareStable
+                $disposed = Get-BinShareKeys reclaim_dispose cached-bin
+                Start-Sleep 1
+            } while ($disposed.Count -eq 0 -and (Get-Date) -lt $deadline)
+
+            $disposed.Count | Should -Be 1 -Because "nobody uses the cache of the old size"
+            $disposed[0] | Should -BeIn $before
+            (Get-BinShareKeys reclaim_put cached-bin).Count | Should -Be 3 -Because "only the new size got a new cache"
+            (Get-BinShareKeys reclaim_put bin).Count | Should -Be 1 -Because "the reload must not open the file again"
+            (Get-BinShareKeys reclaim_dispose bin).Count | Should -Be 0
+            Assert-BinShareLookups ($script:BinShareStable + "binshare-other")
+        }
+
+        It "Should close the file after the last cache" {
+            Invoke-RepoCompose stop whoami-binshare whoami-binshare-other
+            $binKey = (Get-BinShareKeys reclaim_put bin)[0]
+            Wait-ReclaimDispose -Key $binKey -TimeoutSeconds 90 | Should -BeTrue -Because "nobody uses the file"
+            $disposed = @(Get-ReclaimLogEvents | Where-Object { $_.Msg -eq 'reclaim_dispose' -and $_.Key -like '*bin:binshare:*' } |
+                ForEach-Object { $_.Key })
+            $disposed.Count | Should -Be 4 -Because "three caches and one file were opened"
+            $disposed[-1] | Should -Be $binKey -Because "a cache holds its file open"
+        }
+    }
+
     Context "Edge Cases and Error Handling" {
         It "Should handle malformed IP addresses gracefully" {
             $headers = @{ "X-Real-IP" = "not.an.ip.address" }
