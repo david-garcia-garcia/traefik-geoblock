@@ -79,24 +79,35 @@ databaseSources:
 - **With Redis, memory keeps an answer for at most 10 minutes** before reading Redis again, so an answer can be up to 10 minutes older than `http.cacheTTL`.
 - **Client IPs are stored in Redis**, in the key, until `http.cacheTTL` ends. Protect access to it: whoever can write there can change a client's country.
 - **Changing `url`, `headers`, `fields` or `http.cacheTTL` starts an empty cache.** Old Redis keys (`geoblock:http:v1:…`) expire on their own.
-- Simultaneous first requests from one IP share one call, except with the old Yaegi interpreter: see [One request per IP](#one-request-per-ip).
+- Simultaneous cache misses for one IP share one call to the service, except with the old Yaegi interpreter: see [Request coalescing](#request-coalescing).
 - Some providers limit how long you may store their answers. Check their terms and lower `http.cacheTTL` if needed.
 
-## One request per IP
+## Request coalescing
 
-A browser opens several connections at once. If its IP is not in the cache yet, those requests wait for a single call to the service and share its answer, or its failure. There is nothing to set. It depends on how Traefik runs the plugin:
+A browser opens several connections at once. When requests for the same IP miss the cache at the same time, the plugin can make a single call to the service and give its answer, or its failure, to all of them. This pattern is also known as single-flight. There is nothing to set. It depends on how Traefik runs the plugin:
 
-| Traefik runs the plugin | Simultaneous requests from one IP |
+| Traefik runs the plugin | Simultaneous cache misses for one IP |
 | --- | --- |
 | Compiled, for example with [traefik-with-plugins](https://github.com/david-garcia-garcia/traefik-with-plugins) | Share one call |
 | With Yaegi v2: Traefik v3.8 or later with `experimental.defaultRuntimeVersion: v2` | Share one call |
 | With the old Yaegi, the default in Traefik v3.8 and the only one before | Each one calls the service |
 
-The old interpreter mixes up requests that wait at the same time, so the plugin detects it, keeps one call per request and says so in an `info` log line.
+**Compiled and Yaegi v2.** Misses for the same IP in the same source's cache share one call. It runs in its own goroutine with a background context and belongs to no client. `http.timeout` limits its HTTP call to the service.
 
-- A client that leaves does not end a shared call, because others may be waiting for it. `http.timeout` still limits it.
+Each waiting request ends when the shared result arrives or when its own client disconnects, whichever comes first. A client that disconnects, even the one whose request started the call, ends only its own request. The other waiting requests get the answer or the same failure.
+
+The call runs to the end even when every waiting client has disconnected. Its result is cached by the usual rules: an answer for `http.cacheTTL` (in memory, and in Redis if set), a failure or an answer without a country for 10 seconds, in memory only.
+
+**Old Yaegi.** Coalescing is off, because that interpreter mishandles a `select` run by several goroutines at once: it can wake a waiting request with no answer and no error. The plugin detects it and says so in an `info` log line. Each cache miss makes its own call, tied to its own request. A client that disconnects cancels only its own call. A canceled lookup is not cached, so the next request for that IP calls the service again.
+
+| The client disconnects during a lookup | Compiled and Yaegi v2 | Old Yaegi |
+| --- | --- | --- |
+| That request | Ends with `499`, backend not called | Ends with `499`, backend not called |
+| Call to the service | Continues, even with no other request waiting | Canceled |
+| Result | Cached by the usual rules | Not cached |
+
+- With `http.cacheTTL: 0`, coalescing still applies where supported: only requests that arrive during a call share it, and nothing is kept afterward.
 - Each Traefik instance makes its own call, also with Redis.
-- With `http.cacheTTL: 0`, only requests that arrive during a call share it.
 
 ## Common providers
 
@@ -146,5 +157,5 @@ databaseSources:
 - **It also runs for traffic that is never blocked** (`ignoreVerbs`, excluded paths, `bypassHeaders`, allowed CIDRs), because enrichment comes first.
 - **If it is your only source, a failure follows `banIfError`.** With the default `true`, clients are blocked while the service is down. If another source answers, the failure is only logged; when that source does not know the country either, it is an unknown country and `defaultAllow` decides. A failure is a connection error, a timeout, a status other than 200, a body that is not JSON (unless you use `$body`) or is over 64 KiB, or a country that is not a two-letter code. Redirects are not followed.
 - **Use `ipHeaderStrategy: RightmostUntrusted`.** With `CheckAll`, a client can list several addresses in `X-Forwarded-For` and each one becomes a call, one after another, up to `http.maxIPsPerRequest`. `CheckFirstNonePrivate` does the same while the service is failing. Over that limit, `enrichandblock` blocks the request even if `banIfError` is `false`. `enrich` cannot block, so it looks up the first IPs within the limit and ignores the rest. If they have no country it writes `null`, and the `block` middleware after it applies `banIfError`.
-- **If the client disconnects during a lookup**, the request does not reach your backend (status `499` in the access log). The call to the service is canceled too, unless it is [shared](#one-request-per-ip).
+- **If the client disconnects during a lookup**, the request does not reach your backend (status `499` in the access log). With the old Yaegi interpreter, that request's call to the service is canceled and nothing is cached. Compiled or with Yaegi v2, the call is shared: it continues and its result is cached. See [Request coalescing](#request-coalescing).
 - **Client IPs are sent to that service.** Private, loopback, link-local, multicast and carrier-grade NAT (`100.64.0.0/10`) addresses are not. Prefer `https`, and check the provider's terms.
